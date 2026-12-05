@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng nhập · IT Helpdesk Minh Phát</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='ui.css') }}">
+</head>
+<body>
+<div class="lg">
+  <!-- ===== Bên trái: giới thiệu ===== -->
+  <section class="lg-art">
+    <div class="lg-top">
+      <div class="brand" style="margin:0">
+        <i class="bi bi-headset"></i>
+        <span>IT Helpdesk<small>Công ty TNHH TM &amp; DV Minh Phát</small></span>
+      </div>
+      <span class="lg-eyebrow"><span class="dot"></span> Hệ thống hỗ trợ kỹ thuật nội bộ</span>
+    </div>
+
+    <div class="lg-hero">
+      <div class="lg-copy">
+        <h1>Gửi yêu cầu một lần,<br><span class="grad">theo dõi đến khi xong.</span></h1>
+        <p>Mỗi sự cố có một phiếu, một người phụ trách, hạn xử lý theo SLA và lịch sử rõ ràng từ lúc gửi đến lúc đóng.</p>
+      </div>
+
+      <!-- Minh họa: phiếu mẫu (chỉ để trang trí) -->
+      <div class="lg-mock" aria-hidden="true">
+        <div class="lg-ticket">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+              <div class="lg-code">IT-0017</div>
+              <div class="lg-title">Máy in tầng 2 không in được</div>
+            </div>
+            <span class="lg-sla"><i class="bi bi-clock"></i> Còn 6g 20p</span>
+          </div>
+          <div class="d-flex gap-2 mt-2">
+            <span class="lg-chip p3">P3 · Trung bình</span><span class="lg-chip st">Đang xử lý</span>
+          </div>
+          <div class="lg-steps">
+            <span class="done"></span><span class="done"></span><span class="cur"></span><span></span>
+          </div>
+          <div class="lg-who">
+            <span class="lg-av">TH</span>
+            <div><b>Trần Thu Hà</b><small>Kỹ thuật viên IT · vừa nhận việc</small></div>
+          </div>
+        </div>
+        <div class="lg-toast">
+          <span class="ico"><i class="bi bi-bell-fill"></i></span>
+          <div><b>Phiếu mới IT-0018 (P1)</b><small>Mất mạng phòng Kinh doanh</small></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lg-feats">
+      <div><i class="bi bi-shield-check"></i><span>Phân quyền theo<br>vai trò</span></div>
+      <div><i class="bi bi-stopwatch"></i><span>Theo dõi<br>hạn SLA</span></div>
+      <div><i class="bi bi-graph-up-arrow"></i><span>Thống kê &amp;<br>báo cáo</span></div>
+    </div>
+  </section>
+
+  <!-- ===== Bên phải: form đăng nhập ===== -->
+  <section class="lg-side">
+    <div class="lg-card">
+      <div class="lg-head">
+        <div class="lg-badge"><i class="bi bi-shield-lock"></i></div>
+        <div>
+          <h4 class="mb-0">Đăng nhập</h4>
+          <p class="text-secondary small mb-0">Dùng tài khoản nội bộ do Bộ phận CNTT cấp.</p>
+        </div>
+      </div>
+
+      {% with msgs = get_flashed_messages(with_categories=true) %}{% for c, m in msgs %}
+      <div class="alert alert-{{ c }} py-2 small d-flex align-items-center gap-2"><i class="bi bi-exclamation-circle"></i>{{ m }}</div>
+      {% endfor %}{% endwith %}
+
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="lg-grp">
+          <label class="form-label" for="u">Tên đăng nhập</label>
+          <div class="lg-field">
+            <i class="bi bi-person"></i>
+            <input id="u" name="username" class="form-control" autocomplete="username" required autofocus placeholder="vd: nv1">
+          </div>
+        </div>
+        <div class="lg-grp lg-grp-last">
+          <label class="form-label" for="p">Mật khẩu</label>
+          <div class="lg-field">
+            <i class="bi bi-lock"></i>
+            <input id="p" name="password" type="password" class="form-control" autocomplete="current-password" required placeholder="Nhập mật khẩu">
+            <button class="lg-eye" type="button" id="togglePw" title="Hiện/ẩn mật khẩu" aria-label="Hiện/ẩn mật khẩu"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <button class="btn btn-primary w-100 lg-submit">Đăng nhập <i class="bi bi-arrow-right ms-1"></i></button>
+      </form>
+
+      {% if SHOW_DEMO_ACCOUNTS %}
+      {# Chỉ hiện khi .env đặt SHOW_DEMO_ACCOUNTS=true (dùng khi trình diễn); triển khai thật thì tắt #}
+      <div class="lg-sep"><span>Tài khoản demo · bấm để điền nhanh</span></div>
+      <div class="lg-demo" id="demoAcc">
+        <button type="button" data-u="nv1" data-p="123456"><span class="ic e"><i class="bi bi-person"></i></span><span><b>Nhân viên</b><small>nv1</small></span></button>
+        <button type="button" data-u="ktv1" data-p="123456"><span class="ic t"><i class="bi bi-tools"></i></span><span><b>Kỹ thuật viên</b><small>ktv1</small></span></button>
+        <button type="button" data-u="quanly" data-p="123456"><span class="ic m"><i class="bi bi-diagram-3"></i></span><span><b>Quản lý IT</b><small>quanly</small></span></button>
+        <button type="button" data-u="admin" data-p="Admin@123"><span class="ic a"><i class="bi bi-sliders"></i></span><span><b>Quản trị</b><small>admin</small></span></button>
+      </div>
+      {% endif %}
+
+      <div class="lg-help"><i class="bi bi-info-circle"></i> Quên mật khẩu? Liên hệ <b class="text-nowrap">Bộ phận CNTT / IT</b>.</div>
+    </div>
+  </section>
+</div>
+<script>
+const pw=document.getElementById('p'),btn=document.getElementById('togglePw');
+btn.onclick=()=>{const show=pw.type==='password';pw.type=show?'text':'password';btn.innerHTML=show?'<i class="bi bi-eye-slash"></i>':'<i class="bi bi-eye"></i>'};
+document.querySelectorAll('#demoAcc button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#demoAcc button').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('u').value=b.dataset.u;pw.value=b.dataset.p;
+  document.querySelector('.lg-submit').focus();
+});
+</script>
+<script src="{{ url_for('static', filename='ui.js') }}"></script>
+</body>
+</html>

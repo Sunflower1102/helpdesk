@@ -1,0 +1,369 @@
+{% extends "base.html" %}{% from "_m.html" import prio, status with context %}
+{% block title %}Thống kê tổng quan{% endblock %}
+{% block content %}
+<div class="page-h">
+  <div>
+    <h3 class="mb-1">Thống kê & Phân tích IT Helpdesk</h3>
+    <p>Theo dõi xu hướng sự cố, hiệu suất kỹ thuật viên và tình hình xử lý toàn công ty. Nhấn vào cột/phần biểu đồ để lọc phiếu.</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <div class="btn-group" role="group" aria-label="Khoảng thời gian">
+      {% for val, lbl in [('all','Tất cả'), ('7','7 ngày'), ('14','14 ngày'), ('30','30 ngày')] %}
+      <a class="btn btn-sm {{ 'btn-primary' if days == val else 'btn-outline-secondary' }}"
+         href="{{ url_for('dashboard.index', days=val) }}">{{ lbl }}</a>
+      {% endfor %}
+    </div>
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-success dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-download"></i> Xuất báo cáo
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{{ url_for('dashboard.export_xlsx', days=days) }}"><i class="bi bi-file-earmark-excel text-success me-2"></i>Excel (.xlsx)</a></li>
+        <li><a class="dropdown-item" href="{{ url_for('dashboard.export_pdf', days=days) }}"><i class="bi bi-file-earmark-pdf text-danger me-2"></i>Báo cáo PDF (.pdf)</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="{{ url_for('dashboard.export_csv', days=days) }}"><i class="bi bi-filetype-csv text-secondary me-2"></i>Dữ liệu CSV (.csv)</a></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- Executive KPI Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-2">
+    <div class="stat big">
+      <div class="n">{{ total }}</div>
+      <div class="l">Tổng số phiếu</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="stat">
+      <div class="n" style="color:#1D4ED8">{{ open_count }}</div>
+      <div class="l">Đang mở · <span class="text-danger fw-semibold">{{ unassigned_count }} chưa giao</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="stat">
+      <div class="n" style="color:{{ '#15803D' if sla_rate >= 85 else '#DC2626' }}">{{ sla_rate }}%</div>
+      <div class="l">Đạt SLA · <span class="text-danger fw-semibold">{{ breached_count }} quá hạn</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="stat">
+      <div class="n" style="color:#15803D">{{ completion_rate }}%</div>
+      <div class="l">Tỷ lệ đã xử lý / đóng</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="stat">
+      <div class="n" style="color:#0D7490">{{ avg_hours }}<span style="font-size:.95rem;font-weight:500"> giờ</span></div>
+      <div class="l">MTTR · Phản hồi đầu: <strong>{{ avg_frt_mins }}p</strong></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-2">
+    <div class="stat">
+      <div class="n" style="color:#D97706">{{ csat_avg }}<span style="font-size:1rem"> ★</span></div>
+      <div class="l">Hài lòng CSAT ({{ csat_count }} lượt)</div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 1: Daily Trend (Line/Area) + Status (Doughnut) -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5 class="mb-0"><i class="bi bi-graph-up text-primary"></i> Xu hướng phiếu theo ngày ({{ trend_days }} ngày gần nhất)</h5>
+        <span class="small text-secondary">Tạo mới vs Hoàn tất</span>
+      </div>
+      <div style="position:relative;height:260px"><canvas id="cTrend"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="panel h-100">
+      <h5><i class="bi bi-pie-chart text-primary"></i> Phân bố theo trạng thái</h5>
+      <div style="position:relative;height:260px"><canvas id="cStatus"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 2: Priority + Category + Department -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="panel h-100">
+      <h5><i class="bi bi-flag text-danger"></i> Theo mức ưu tiên</h5>
+      <div style="position:relative;height:240px"><canvas id="cPrio"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="panel h-100">
+      <h5><i class="bi bi-tags text-info"></i> Theo danh mục sự cố</h5>
+      <div style="position:relative;height:240px"><canvas id="cCat"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="panel h-100">
+      <h5><i class="bi bi-building text-secondary"></i> Phát sinh theo phòng ban</h5>
+      <div style="position:relative;height:240px"><canvas id="cDept"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3: Technician Workload Chart + Table -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <h5><i class="bi bi-people text-primary"></i> So sánh tải công việc Kỹ thuật viên</h5>
+      <div style="position:relative;height:230px"><canvas id="cStaff"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel p-0 h-100" style="overflow-x:auto">
+      <h5 class="px-4 pt-3 pb-2 mb-0"><i class="bi bi-award text-success"></i> Chi tiết hiệu suất Kỹ thuật viên</h5>
+      <table class="tbl">
+        <thead><tr><th>Kỹ thuật viên</th><th>Đang xử lý</th><th>Đã hoàn tất</th><th style="min-width:130px">Tỷ lệ xong</th></tr></thead>
+        <tbody>
+          {% for r in load %}
+          <tr>
+            <td><a class="tt" href="{{ url_for('tickets.list_tickets', assignee=r.id) }}">{{ r.full_name }}</a></td>
+            <td><span class="badge text-bg-warning">{{ r.doing }}</span></td>
+            <td><span class="badge text-bg-success">{{ r.done }}</span></td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="progress flex-fill" style="height:7px"><div class="progress-bar bg-success" style="width:{{ r.rate }}%"></div></div>
+                <span class="small text-secondary fw-semibold">{{ r.rate }}%</span>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Row 4: Urgent P1-P2 Tickets -->
+<div class="panel p-0" style="overflow-x:auto">
+  <div class="d-flex justify-content-between align-items-center px-4 pt-3 pb-2">
+    <h5 class="mb-0"><i class="bi bi-exclamation-triangle text-danger"></i> Phiếu khẩn cấp (P1–P2) chưa đóng</h5>
+    <a class="small text-decoration-none" href="{{ url_for('tickets.list_tickets', quick='urgent') }}">Xem tất cả →</a>
+  </div>
+  {% if urgent %}
+  <table class="tbl">
+    <thead><tr><th>Mã phiếu</th><th>Tiêu đề</th><th>Phòng ban</th><th>Ưu tiên</th><th>Trạng thái</th><th>Người xử lý</th><th>Ngày tạo</th></tr></thead>
+    <tbody>
+      {% for t in urgent %}
+      <tr class="row-{{ t.priority }}">
+        <td><a class="code" href="{{ url_for('tickets.detail', tid=t.id) }}">{{ t.ticket_code }}</a></td>
+        <td><a class="tt" href="{{ url_for('tickets.detail', tid=t.id) }}">{{ t.title }}</a></td>
+        <td class="small text-secondary">{{ t.department }}</td>
+        <td>{{ prio(t.priority) }}</td>
+        <td>{{ status(t.status) }}</td>
+        <td>{{ t.assignee or '—' }}</td>
+        <td class="small text-secondary">{{ t.created_at|dt }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><i class="bi bi-emoji-smile"></i>Không có phiếu khẩn cấp nào đang mở trong khoảng thời gian này.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script>
+Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+Chart.defaults.color = "#475569";
+
+const ticketsBase = {{ url_for('tickets.list_tickets')|tojson }};
+function goFilter(param, val){
+  window.location.href = `${ticketsBase}?${param}=${encodeURIComponent(val)}`;
+}
+
+// Center text plugin for Doughnut
+const centerTextPlugin = {
+  id: 'centerText',
+  afterDraw(chart) {
+    if (chart.config.type !== 'doughnut') return;
+    const {ctx, chartArea: {left, right, top, bottom}} = chart;
+    const cx = (left + right) / 2, cy = (top + bottom) / 2;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 24px Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#0F172A';
+    ctx.fillText({{ total|tojson }}, cx, cy - 8);
+    ctx.font = '500 12px Segoe UI, system-ui, sans-serif';
+    ctx.fillStyle = '#64748B';
+    ctx.fillText('Tổng phiếu', cx, cy + 14);
+    ctx.restore();
+  }
+};
+
+// 1. Daily Trend Line/Area Chart
+new Chart(document.getElementById('cTrend'), {
+  type: 'line',
+  data: {
+    labels: {{ trend_labels|tojson }},
+    datasets: [
+      {
+        label: 'Phiếu tạo mới',
+        data: {{ trend_created|tojson }},
+        borderColor: '#0D7490',
+        backgroundColor: 'rgba(13,116,144,0.12)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        borderWidth: 2.5
+      },
+      {
+        label: 'Phiếu hoàn tất',
+        data: {{ trend_done|tojson }},
+        borderColor: '#16A34A',
+        backgroundColor: 'rgba(22,163,74,0.10)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        borderWidth: 2.5
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { position: 'top', align: 'end' } },
+    scales: {
+      y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F1F5F9' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+// 2. Status Doughnut Chart (click to filter)
+const statusLabels = {{ STATUSES|tojson }};
+new Chart(document.getElementById('cStatus'), {
+  type: 'doughnut',
+  plugins: [centerTextPlugin],
+  data: {
+    labels: statusLabels,
+    datasets: [{
+      data: {{ by_status|tojson }},
+      backgroundColor: ['#2563EB', '#D97706', '#7C3AED', '#16A34A'],
+      borderWidth: 2,
+      borderColor: '#fff',
+      hoverOffset: 6
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '66%',
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 12 } } },
+    onClick: (_, els) => { if (els.length) goFilter('status', statusLabels[els[0].index]); }
+  }
+});
+
+// 3. Priority Bar Chart (click to filter)
+const prioLabels = ['P1', 'P2', 'P3', 'P4'];
+new Chart(document.getElementById('cPrio'), {
+  type: 'bar',
+  data: {
+    labels: ['P1 · Khẩn', 'P2 · Cao', 'P3 · TB', 'P4 · Thấp'],
+    datasets: [{
+      data: {{ by_prio|tojson }},
+      backgroundColor: ['#DC2626', '#D97706', '#2563EB', '#64748B'],
+      borderRadius: 8,
+      maxBarThickness: 42
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F1F5F9' } },
+      x: { grid: { display: false } }
+    },
+    onClick: (_, els) => { if (els.length) goFilter('priority', prioLabels[els[0].index]); }
+  }
+});
+
+// 4. Category Horizontal Bar Chart (click to filter)
+const catLabels = {{ categories|tojson }};
+new Chart(document.getElementById('cCat'), {
+  type: 'bar',
+  data: {
+    labels: catLabels,
+    datasets: [{
+      data: {{ by_cat|tojson }},
+      backgroundColor: '#0D7490',
+      borderRadius: 6,
+      maxBarThickness: 26
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F1F5F9' } },
+      y: { grid: { display: false } }
+    },
+    onClick: (_, els) => { if (els.length) goFilter('category', catLabels[els[0].index]); }
+  }
+});
+
+// 5. Department Horizontal Bar Chart (click to filter)
+const deptLabels = {{ departments|tojson }};
+new Chart(document.getElementById('cDept'), {
+  type: 'bar',
+  data: {
+    labels: deptLabels,
+    datasets: [{
+      data: {{ by_dept|tojson }},
+      backgroundColor: '#4F46E5',
+      borderRadius: 6,
+      maxBarThickness: 26
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F1F5F9' } },
+      y: { grid: { display: false } }
+    },
+    onClick: (_, els) => { if (els.length) goFilter('department', deptLabels[els[0].index]); }
+  }
+});
+
+// 6. Staff Stacked Bar Chart
+new Chart(document.getElementById('cStaff'), {
+  type: 'bar',
+  data: {
+    labels: {{ staff_names|tojson }},
+    datasets: [
+      { label: 'Đang xử lý', data: {{ staff_doing|tojson }}, backgroundColor: '#F59E0B', borderRadius: 6, maxBarThickness: 28 },
+      { label: 'Đã hoàn tất', data: {{ staff_done|tojson }}, backgroundColor: '#16A34A', borderRadius: 6, maxBarThickness: 28 }
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', align: 'end' } },
+    scales: {
+      x: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F1F5F9' } },
+      y: { stacked: true, grid: { display: false } }
+    }
+  }
+});
+</script>
+{% endblock %}

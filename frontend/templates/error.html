@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<div class="panel empty"><i class="bi bi-shield-exclamation"></i><h5>{{ msg }}</h5>
+<a class="btn btn-primary mt-3" href="{{ url_for('tickets.list_tickets') if me else url_for('auth.login') }}">
+  {{ 'Về danh sách phiếu' if me else 'Quay lại đăng nhập' }}
+</a></div>{% endblock %}

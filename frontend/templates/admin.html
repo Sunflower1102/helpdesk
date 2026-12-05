@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Quản trị hệ thống{% endblock %}
+{% block content %}
+<div class="page-h">
+  <div>
+    <h3 class="mb-1">Quản trị hệ thống</h3>
+    <p>Quản lý tài khoản người dùng, phân quyền, phòng ban và danh mục sự cố.</p>
+  </div>
+  {% if tab == 'users' %}
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createUserModal">
+    <i class="bi bi-person-plus"></i> Tạo tài khoản mới
+  </button>
+  {% endif %}
+</div>
+
+<div class="qtabs mb-4">
+  <a class="qtab {{ 'on' if tab == 'users' }}" href="{{ url_for('admin.index', tab='users') }}">
+    <i class="bi bi-people"></i> Tài khoản <span class="cnt">{{ users|length }}</span>
+  </a>
+  <a class="qtab {{ 'on' if tab == 'departments' }}" href="{{ url_for('admin.index', tab='departments') }}">
+    <i class="bi bi-building"></i> Phòng ban <span class="cnt">{{ departments|length }}</span>
+  </a>
+  <a class="qtab {{ 'on' if tab == 'categories' }}" href="{{ url_for('admin.index', tab='categories') }}">
+    <i class="bi bi-tags"></i> Danh mục sự cố <span class="cnt">{{ categories|length }}</span>
+  </a>
+</div>
+
+{% if tab == 'users' %}
+<div class="panel p-0" style="overflow-x:auto">
+  <table class="tbl">
+    <thead>
+      <tr><th>Tài khoản</th><th>Họ tên & Email</th><th>Vai trò</th><th>Phòng ban</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr class="{{ 'opacity-50' if not u.is_active }}">
+        <td><strong>{{ u.username }}</strong></td>
+        <td>
+          <div>{{ u.full_name }}</div>
+          {% if u.email %}<div class="small text-secondary">{{ u.email }}</div>{% endif %}
+        </td>
+        <td><span class="rbadge role-{{ u.role }}">{{ ROLE_NAME[u.role] }}</span></td>
+        <td>{{ u.department }}</td>
+        <td>
+          {% if u.is_active %}<span class="badge text-bg-success">Hoạt động</span>
+          {% else %}<span class="badge text-bg-secondary">Đã khóa</span>{% endif %}
+        </td>
+        <td class="text-end text-nowrap">
+          <button class="btn btn-sm btn-outline-secondary"
+                  onclick='openEdit({{ u.id }}, {{ u.username|tojson }}, {{ u.full_name|tojson }}, {{ (u.email or "")|tojson }}, {{ u.role|tojson }}, {{ u.department|tojson }})'
+                  title="Chỉnh sửa"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-primary"
+                  onclick='openReset({{ u.id }}, {{ u.username|tojson }})'
+                  title="Đặt lại mật khẩu"><i class="bi bi-key"></i></button>
+          {% if u.id != me.id %}
+          <form method="post" action="{{ url_for('admin.toggle_user', uid=u.id) }}" class="d-inline"
+                data-confirm="{{ ('Khóa tài khoản ' ~ u.username ~ '? Người này sẽ không đăng nhập được nữa.') if u.is_active else ('Mở khóa tài khoản ' ~ u.username ~ '?') }}"
+                data-confirm-ok="{{ 'Khóa tài khoản' if u.is_active else 'Mở khóa' }}" data-confirm-danger="{{ '1' if u.is_active else '' }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm {{ 'btn-outline-danger' if u.is_active else 'btn-outline-success' }}"
+                    title="{{ 'Khóa tài khoản' if u.is_active else 'Mở khóa tài khoản' }}">
+              <i class="bi {{ 'bi-lock' if u.is_active else 'bi-unlock' }}"></i>
+            </button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Create User Modal -->
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" action="{{ url_for('admin.create_user') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">Tạo tài khoản mới</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">Tên đăng nhập *</label><input name="username" class="form-control" required></div>
+          <div class="col-md-6"><label class="form-label">Mật khẩu *</label><input name="password" type="password" class="form-control" minlength="6" required></div>
+          <div class="col-12"><label class="form-label">Họ và tên *</label><input name="full_name" class="form-control" required></div>
+          <div class="col-12"><label class="form-label">Email công ty</label><input name="email" type="email" class="form-control" placeholder="ten@minhphat.vn"></div>
+          <div class="col-md-6">
+            <label class="form-label">Vai trò *</label>
+            <select name="role" class="form-select" required>
+              {% for k, v in ROLE_NAME.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Phòng ban *</label>
+            <select name="department" class="form-select" required>
+              {% for d in DEPTS %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary">Tạo tài khoản</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="editUserForm" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">Chỉnh sửa tài khoản <span id="editUname" class="text-primary"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">Họ và tên *</label><input id="eFull" name="full_name" class="form-control" required></div>
+          <div class="col-12"><label class="form-label">Email công ty</label><input id="eEmail" name="email" type="email" class="form-control"></div>
+          <div class="col-md-6">
+            <label class="form-label">Vai trò *</label>
+            <select id="eRole" name="role" class="form-select" required>
+              {% for k, v in ROLE_NAME.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Phòng ban *</label>
+            <select id="eDept" name="department" class="form-select" required>
+              {% for d in DEPTS %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary">Lưu thay đổi</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Reset Password Modal -->
+<div class="modal fade" id="resetPwModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="resetPwForm" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h5 class="modal-title">Đặt lại mật khẩu · <span id="resetUname" class="text-primary"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <label class="form-label">Mật khẩu mới *</label>
+        <input name="new_password" type="password" class="form-control" minlength="6" required placeholder="Tối thiểu 6 ký tự">
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary">Cập nhật mật khẩu</button></div>
+    </form>
+  </div>
+</div>
+
+{% elif tab == 'departments' %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <form class="panel" method="post" action="{{ url_for('admin.create_department') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h5><i class="bi bi-plus-circle text-primary"></i> Thêm phòng ban</h5>
+      <div class="mb-3"><label class="form-label">Tên phòng ban</label><input name="name" class="form-control" required placeholder="Ví dụ: Phòng Marketing"></div>
+      <button class="btn btn-primary">Thêm phòng ban</button>
+    </form>
+  </div>
+  <div class="col-lg-7">
+    <div class="panel p-0">
+      <table class="tbl">
+        <thead><tr><th>Tên phòng ban</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+        <tbody>
+          {% for d in departments %}
+          <tr>
+            <td><strong>{{ d.name }}</strong></td>
+            <td>{% if d.is_active %}<span class="badge text-bg-success">Đang dùng</span>{% else %}<span class="badge text-bg-secondary">Đã ẩn</span>{% endif %}</td>
+            <td class="text-end">
+              <form method="post" action="{{ url_for('admin.toggle_department', did=d.id) }}" class="d-inline"
+                    data-confirm="{{ ('Ẩn phòng ban «' ~ d.name ~ '»? Phòng ban sẽ không còn xuất hiện trong các danh sách chọn.') if d.is_active else ('Kích hoạt lại phòng ban «' ~ d.name ~ '»?') }}"
+                    data-confirm-ok="{{ 'Ẩn phòng ban' if d.is_active else 'Kích hoạt' }}" data-confirm-danger="{{ '1' if d.is_active else '' }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-secondary">{{ 'Ẩn' if d.is_active else 'Kích hoạt' }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% elif tab == 'categories' %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <form class="panel" method="post" action="{{ url_for('admin.create_category') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h5><i class="bi bi-plus-circle text-primary"></i> Thêm danh mục sự cố</h5>
+      <div class="mb-3"><label class="form-label">Tên danh mục</label><input name="name" class="form-control" required placeholder="Ví dụ: Bảo mật & Email"></div>
+      <button class="btn btn-primary">Thêm danh mục</button>
+    </form>
+  </div>
+  <div class="col-lg-7">
+    <div class="panel p-0">
+      <table class="tbl">
+        <thead><tr><th>Tên danh mục</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+        <tbody>
+          {% for c in categories %}
+          <tr>
+            <td><strong>{{ c.name }}</strong></td>
+            <td>{% if c.is_active %}<span class="badge text-bg-success">Đang dùng</span>{% else %}<span class="badge text-bg-secondary">Đã ẩn</span>{% endif %}</td>
+            <td class="text-end">
+              <form method="post" action="{{ url_for('admin.toggle_category', cid=c.id) }}" class="d-inline"
+                    data-confirm="{{ ('Ẩn danh mục «' ~ c.name ~ '»? Nhân viên sẽ không chọn được danh mục này khi tạo phiếu.') if c.is_active else ('Kích hoạt lại danh mục «' ~ c.name ~ '»?') }}"
+                    data-confirm-ok="{{ 'Ẩn danh mục' if c.is_active else 'Kích hoạt' }}" data-confirm-danger="{{ '1' if c.is_active else '' }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-secondary">{{ 'Ẩn' if c.is_active else 'Kích hoạt' }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEdit(id, uname, full, email, role, dept){
+  document.getElementById('editUname').textContent = uname;
+  document.getElementById('eFull').value = full;
+  document.getElementById('eEmail').value = email;
+  document.getElementById('eRole').value = role;
+  document.getElementById('eDept').value = dept;
+  document.getElementById('editUserForm').action = `/admin/users/${id}/update`;
+  new bootstrap.Modal(document.getElementById('editUserModal')).show();
+}
+function openReset(id, uname){
+  document.getElementById('resetUname').textContent = uname;
+  document.getElementById('resetPwForm').action = `/admin/users/${id}/reset-password`;
+  new bootstrap.Modal(document.getElementById('resetPwModal')).show();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,256 @@
+{% extends "base.html" %}{% from "_m.html" import prio, status with context %}
+{% block title %}{{ t.ticket_code }}{% endblock %}
+{% block content %}
+{% set s = t.status %}
+{% set mgr = me.role in ('manager', 'admin') %}
+{% set is_it = me.role in ('it_support', 'manager', 'admin') %}
+{% set is_req = t.requester_id == me.id %}
+
+{% set sl = sla_info(t) %}
+<a class="text-decoration-none text-secondary small" href="{{ url_for('tickets.list_tickets') }}"><i class="bi bi-arrow-left"></i> Quay lại danh sách phiếu</a>
+<div class="page-h mt-2">
+  <div>
+    <h3 class="mb-1">{{ t.title }}</h3>
+    <p><span class="code">{{ t.ticket_code }}</span> · tạo lúc {{ t.created_at|dt }} · cập nhật {{ t.updated_at|dt }}</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <span class="sla {{ sl.css }}"><i class="bi bi-clock"></i> {{ sl.label }}</span>
+    {{ prio(t.priority) }}{{ status(s) }}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="panel mb-4">
+      <h5><i class="bi bi-info-circle text-primary"></i> Thông tin phiếu</h5>
+      <dl class="kv mb-3">
+        <dt>Người tạo</dt><dd>{{ t.requester }}</dd>
+        <dt>Phòng ban</dt><dd>{{ t.department }}</dd>
+        <dt>Danh mục</dt><dd>{{ t.category }}</dd>
+        <dt>Người xử lý</dt><dd>{{ t.assignee or 'Chưa phân công' }}</dd>
+        <dt>Cam kết SLA</dt><dd>{{ PRIO[t.priority][2] }}</dd>
+        <dt>Hạn hoàn tất SLA</dt><dd><strong>{{ t.sla_due_at|dt }}</strong></dd>
+        {% if t.first_response_at %}<dt>Phản hồi đầu tiên</dt><dd>{{ t.first_response_at|dt }}</dd>{% endif %}
+        {% if t.resolved_at %}<dt>Hoàn tất xử lý</dt><dd>{{ t.resolved_at|dt }}</dd>{% endif %}
+      </dl>
+      <div class="fw-semibold mb-1">Mô tả sự cố</div>
+      <p class="mb-0" style="white-space:pre-line">{{ t.description }}</p>
+      {% if t.resolution_note %}
+      <div class="note-ok mt-3">
+        <b><i class="bi bi-check2-circle"></i> Ghi chú khắc phục</b>
+        <div class="mt-1" style="white-space:pre-line">{{ t.resolution_note }}</div>
+      </div>
+      {% endif %}
+      {% if t.csat_score %}
+      <div class="csat-box mt-3">
+        <div class="d-flex align-items-center gap-2">
+          <b><i class="bi bi-star-fill text-warning"></i> Đánh giá hài lòng (CSAT):</b>
+          <span class="text-warning">{% for i in range(1, 6) %}<i class="bi {{ 'bi-star-fill' if i <= t.csat_score else 'bi-star' }}"></i>{% endfor %}</span>
+          <strong>{{ t.csat_score }}/5</strong>
+        </div>
+        {% if t.csat_comment %}<div class="small mt-1">{{ t.csat_comment }}</div>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="panel mb-4" id="attachments">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="mb-0"><i class="bi bi-paperclip text-primary"></i> Tệp đính kèm ({{ attachments|length }})</h5>
+      </div>
+      {% if attachments %}
+      <div class="att-grid mb-3">
+        {% for a in attachments %}
+        <div class="att-card">
+          {% if a.is_image %}
+          <img class="att-thumb" src="{{ url_for('tickets.download_attachment', tid=t.id, aid=a.id) }}" alt="{{ a.original_name }}"
+               onclick="openImg(this.src, '{{ a.original_name|e }}')">
+          {% else %}
+          <a class="att-icon" href="{{ url_for('tickets.download_attachment', tid=t.id, aid=a.id, download=1) }}">
+            <i class="bi bi-file-earmark-text"></i>
+          </a>
+          {% endif %}
+          <div class="att-info">
+            <span class="att-name" title="{{ a.original_name }}">{{ a.original_name }}</span>
+            <div class="d-flex justify-content-between align-items-center text-secondary">
+              <span>{{ a.size_label }}</span>
+              <a href="{{ url_for('tickets.download_attachment', tid=t.id, aid=a.id, download=1) }}" title="Tải xuống"><i class="bi bi-download"></i></a>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-secondary small mb-3">Chưa có tệp đính kèm nào cho phiếu này.</p>
+      {% endif %}
+
+      {% if s != 'Đã đóng' or mgr %}
+      <form method="post" action="{{ url_for('tickets.upload_attachment', tid=t.id) }}" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="file" name="attachments" class="form-control form-control-sm" style="max-width:360px" multiple required
+               accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.csv,.doc,.docx,.xlsx">
+        <button class="btn btn-sm btn-outline-primary"><i class="bi bi-upload"></i> Tải lên</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="panel mb-4" id="comments">
+      <h5><i class="bi bi-chat-dots text-primary"></i> Trao đổi ({{ comments|length }})</h5>
+      {% if comments %}
+      <div class="cmt-list mb-3">
+        {% for c in comments %}
+        <div class="cmt {{ 'cmt-internal' if c.is_internal }}">
+          <div class="cmt-head">
+            <div class="cmt-author">
+              <div class="avatar avatar-sm">{{ c.author.initials }}</div>
+              <div>
+                <strong class="small">{{ c.author.full_name }}</strong>
+                <span class="rbadge role-{{ c.author.role }} ms-1">{{ ROLE_NAME[c.author.role] }}</span>
+                {% if c.is_internal %}<span class="badge text-bg-warning ms-1"><i class="bi bi-lock-fill"></i> Nội bộ IT</span>{% endif %}
+              </div>
+            </div>
+            <span class="small text-secondary">{{ c.created_at|dt }}</span>
+          </div>
+          <div class="cmt-body">{{ c.body }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-secondary small mb-3">Chưa có bình luận nào. Bạn có thể trao đổi thêm thông tin xử lý tại đây.</p>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('tickets.add_comment', tid=t.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <textarea name="body" class="form-control mb-2" rows="2" required placeholder="Nhập nội dung trao đổi..."></textarea>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          {% if is_it %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="is_internal" value="1" id="intNote">
+            <label class="form-check-label small text-secondary" for="intNote">
+              <i class="bi bi-lock"></i> Ghi chú nội bộ (chỉ bộ phận IT thấy)
+            </label>
+          </div>
+          {% else %}<span></span>{% endif %}
+          <button class="btn btn-sm btn-primary"><i class="bi bi-send"></i> Gửi bình luận</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h5><i class="bi bi-clock-history text-primary"></i> Lịch sử xử lý</h5>
+      <ul class="tl">
+        {% for l in logs %}
+        <li>
+          <div><b>{{ l.full_name }}</b> · {{ l.action }}
+            {% if l.new_value %}<span class="text-secondary">: {% if l.old_value %}{{ l.old_value }} → {% endif %}{{ l.new_value }}</span>{% endif %}
+          </div>
+          <div class="when">{{ l.created_at|dt }} · {{ ROLE_NAME[l.role] }}</div>
+          {% if l.note %}<div class="note">{{ l.note }}</div>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel" style="position:sticky;top:1.5rem">
+      <h5><i class="bi bi-lightning-charge text-primary"></i> Thao tác xử lý</h5>
+      {# Nút chỉ hiện khi thao tác nằm trong acts = allowed_actions(...) – cùng hàm máy chủ dùng để kiểm tra #}
+      {% if 'assign' in acts %}
+      <form method="post" action="{{ url_for('tickets.action', tid=t.id) }}" class="mb-4 pb-3 border-bottom">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="assign">
+        <label class="form-label">{{ 'Giao việc' if s == 'Mới tạo' else 'Đổi người xử lý' }}</label>
+        <select name="assignee_id" class="form-select mb-2" required>
+          <option value="">Chọn kỹ thuật viên</option>
+          {% for u in staff %}<option value="{{ u.id }}" {{ 'selected' if u.id == t.assignee_id }}>{{ u.full_name }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-primary w-100">{{ 'Phân công và bắt đầu xử lý' if s == 'Mới tạo' else 'Lưu người xử lý' }}</button>
+      </form>
+      {% endif %}
+
+      {% if 'take' in acts %}
+      <form method="post" action="{{ url_for('tickets.action', tid=t.id) }}" class="mb-4 pb-3 border-bottom">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="take">
+        <button class="btn btn-primary w-100"><i class="bi bi-hand-index-thumb"></i> Nhận việc này</button>
+      </form>
+      {% endif %}
+
+      {% if 'resolve' in acts %}
+      <form method="post" action="{{ url_for('tickets.action', tid=t.id) }}" class="mb-4 pb-3 border-bottom">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="resolve">
+        <label class="form-label">Ghi chú khắc phục <span class="text-danger">*</span></label>
+        <textarea name="note" class="form-control mb-2" rows="3" required placeholder="Đã làm gì để khắc phục sự cố?"></textarea>
+        <button class="btn btn-success w-100"><i class="bi bi-check-lg"></i> Hoàn tất xử lý</button>
+      </form>
+      {% endif %}
+
+      {% if 'close' in acts %}
+      <form method="post" action="{{ url_for('tickets.action', tid=t.id) }}" class="mb-4 pb-3 border-bottom">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if is_req %}
+        {# Chỉ người tạo phiếu chấm CSAT; không chọn sẵn số sao để điểm phản ánh đúng ý kiến người dùng #}
+        <label class="form-label">Đánh giá mức độ hài lòng (CSAT) <span class="text-secondary fw-normal small">– không bắt buộc</span></label>
+        <div class="mb-2">
+          <div class="stars" aria-label="Đánh giá từ 1 đến 5 sao">
+            {% for star in [5, 4, 3, 2, 1] %}
+            <input type="radio" id="star{{ star }}" name="csat_score" value="{{ star }}">
+            <label for="star{{ star }}" title="{{ star }} sao"><i class="bi bi-star-fill"></i></label>
+            {% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <label class="form-label">Xác nhận kết quả thay người tạo phiếu</label>
+        {% endif %}
+        <textarea name="note" class="form-control mb-2" rows="2" placeholder="{{ 'Góp ý chất lượng hỗ trợ' if is_req else 'Ghi chú' }} (bắt buộc nếu yêu cầu xử lý lại)"></textarea>
+        <div class="d-flex gap-2">
+          <button name="action" value="close" class="btn btn-success flex-fill">Đã ổn, đóng phiếu</button>
+          <button name="action" value="reopen" class="btn btn-outline-danger flex-fill">Xử lý lại</button>
+        </div>
+      </form>
+      {% endif %}
+
+      {% if 'priority' in acts %}
+      <form method="post" action="{{ url_for('tickets.action', tid=t.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="priority">
+        <label class="form-label">Điều chỉnh mức ưu tiên</label>
+        <select name="priority" class="form-select mb-2">
+          {% for p in PRIO %}<option value="{{ p }}" {{ 'selected' if p == t.priority }}>{{ p }} · {{ PRIO[p][0] }}</option>{% endfor %}
+        </select>
+        <input name="note" class="form-control mb-2" placeholder="Lý do điều chỉnh">
+        <button class="btn btn-outline-secondary w-100">Lưu mức ưu tiên</button>
+      </form>
+      {% endif %}
+
+      {% if not acts %}
+      <div class="text-secondary small">
+        {% if s == 'Đã đóng' %}Phiếu đã đóng, không còn thao tác nào.
+        {% elif s == 'Đã xử lý' %}Đang chờ người tạo phiếu xác nhận kết quả.
+        {% else %}Phiếu đang được bộ phận IT xử lý.{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox modal for image attachments -->
+<div class="modal fade" id="imgModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2"><h6 class="modal-title" id="imgModalTitle"></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body text-center p-2 bg-dark"><img id="imgModalSrc" class="img-fluid rounded" alt=""></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openImg(src, title){
+  document.getElementById('imgModalSrc').src = src;
+  document.getElementById('imgModalTitle').textContent = title;
+  new bootstrap.Modal(document.getElementById('imgModal')).show();
+}
+</script>
+{% endblock %}

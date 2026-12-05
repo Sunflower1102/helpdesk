@@ -1,0 +1,72 @@
+{% extends "base.html" %}{% block title %}Tạo phiếu mới{% endblock %}
+{% block content %}
+<div class="page-h">
+  <div><h3 class="mb-1">Tạo phiếu yêu cầu hỗ trợ</h3><p>Mô tả rõ sự cố và đính kèm ảnh chụp màn hình (nếu có) để kỹ thuật viên xử lý nhanh hơn.</p></div>
+</div>
+<div class="row g-4">
+  <div class="col-xl-7">
+    <form class="panel" method="post" enctype="multipart/form-data" id="newForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label" for="title">Tiêu đề <span class="text-danger">*</span></label>
+        <input id="title" name="title" class="form-control" maxlength="120" required value="{{ f.get('title','') }}" placeholder="Ví dụ: Máy in tầng 2 không in được">
+      </div>
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label class="form-label" for="cat">Danh mục sự cố <span class="text-danger">*</span></label>
+          <select id="cat" name="category" class="form-select" required>
+            <option value="">Chọn danh mục</option>
+            {% for c in CATEGORIES %}<option {{ 'selected' if f.get('category') == c }}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label class="form-label">Phòng ban</label>
+          <input class="form-control" value="{{ me.department }}" disabled>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Mức ưu tiên <span class="text-danger">*</span> <span class="text-secondary fw-normal">(bấm chọn ở bảng gợi ý bên cạnh)</span></label>
+        {# Không chọn sẵn mức nào: buộc nhân viên đọc tiêu chí P1–P4 trước khi chọn (giải pháp Vấn đề 1) #}
+        <input type="hidden" name="priority" id="prio" value="{{ f.get('priority','') }}">
+        <div id="prioShow"></div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="desc">Mô tả lỗi <span class="text-danger">*</span></label>
+        <textarea id="desc" name="description" rows="5" class="form-control" required placeholder="Lỗi xảy ra khi nào, hiện báo gì, đã thử cách nào?">{{ f.get('description','') }}</textarea>
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="att"><i class="bi bi-paperclip"></i> Đính kèm ảnh chụp lỗi / tài liệu <span class="text-secondary fw-normal">(tùy chọn, tối đa 5 MB)</span></label>
+        <input id="att" name="attachments" type="file" class="form-control" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.csv,.doc,.docx,.xlsx">
+        <div class="form-text">Hỗ trợ ảnh (PNG, JPG, WEBP), PDF, TXT, LOG, Word, Excel.</div>
+      </div>
+      <button class="btn btn-primary px-4"><i class="bi bi-send"></i> Gửi phiếu</button>
+      <a class="btn btn-link text-secondary" href="{{ url_for('tickets.list_tickets') }}">Hủy</a>
+    </form>
+  </div>
+
+  <div class="col-xl-5">
+    <div class="panel" id="guidePanel">
+      <h5><i class="bi bi-speedometer2 text-primary"></i> Chọn mức ưu tiên phù hợp</h5>
+      {% for p, v in PRIO.items() %}
+      <div class="guide" data-p="{{ p }}" tabindex="0" role="button">
+        <span class="tbadge {{ p }} align-self-start">{{ p }}</span>
+        <div><b>{{ v[0] }}</b><p>{{ v[1] }}</p><small><i class="bi bi-clock"></i> {{ v[2] }}</small></div>
+      </div>
+      {% endfor %}
+      <div class="text-secondary small">Nếu chọn chưa đúng, Quản lý IT sẽ điều chỉnh và ghi lại trong lịch sử phiếu.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+const cards=[...document.querySelectorAll('.guide')],h=document.getElementById('prio'),show=document.getElementById('prioShow');
+const names={{ PRIO|tojson }};
+const EMPTY='<span class="text-secondary small">Chưa chọn – hãy đọc tiêu chí và bấm vào một mức ở bảng gợi ý.</span>';
+function pick(p){h.value=p;cards.forEach(c=>c.classList.toggle('sel',c.dataset.p===p));
+ show.innerHTML=p?`<span class="tbadge ${p}">${p} · ${names[p][0]}</span>`:EMPTY}
+cards.forEach(c=>{c.onclick=()=>pick(c.dataset.p);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(c.dataset.p)}}});
+pick(h.value);
+document.getElementById('newForm').addEventListener('submit',e=>{
+ if(!h.value){e.preventDefault();show.innerHTML='<span class="text-danger fw-semibold small">Bạn chưa chọn mức ưu tiên. Hãy bấm vào một mức ở bảng gợi ý.</span>';
+  const g=document.getElementById('guidePanel');g.classList.add('need');g.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>g.classList.remove('need'),1600)}});
+</script>{% endblock %}

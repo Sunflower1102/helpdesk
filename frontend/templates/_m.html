@@ -1,0 +1,2 @@
+{% macro prio(p) %}<span class="tbadge {{ p }}">{{ p }} · {{ PRIO[p][0] }}</span>{% endmacro %}
+{% macro status(s) %}<span class="tbadge S{{ STATUSES.index(s) }}">{{ s }}</span>{% endmacro %}
