@@ -1,0 +1,35 @@
+# Môi trường ảo Python
+.venv/
+venv/
+env/
+
+# File biên dịch / cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Cơ sở dữ liệu & file tải lên cục bộ
+helpdesk.db
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+uploads/
+
+# Biến môi trường & cấu hình nhạy cảm
+.env
+.env.*
+!.env.example
+
+# Log
+*.log
+
+# IDE & Hệ điều hành
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -58,7 +58,7 @@ helpdesk/
 
 ### Bước 2: Tải mã nguồn (nếu chưa có trên máy)
 ```powershell
-git clone https://github.com/<tài-khoản-github>/helpdesk.git
+git clone https://github.com/Sunflower1102/helpdesk.git
 cd helpdesk
 ```
 
