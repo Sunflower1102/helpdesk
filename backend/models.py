@@ -24,6 +24,27 @@ def fmt_dt(val: datetime | str | None) -> str:
     return val.strftime("%Y-%m-%d %H:%M")
 
 
+def fmt_ago(val: datetime | None) -> str:
+    """Thời gian tương đối kiểu '5 phút trước', '2 giờ trước' – hiển thị cạnh ngày giờ đầy đủ (title)."""
+    if not val or isinstance(val, str):
+        return fmt_dt(val)
+    secs = int((now_dt() - val).total_seconds())
+    future = secs < 0
+    secs = abs(secs)
+    if secs < 60:
+        return "vừa xong"
+    for size, unit in ((86400 * 30, "tháng"), (86400 * 7, "tuần"), (86400, "ngày"), (3600, "giờ"), (60, "phút")):
+        if secs >= size:
+            n = secs // size
+            return f"{n} {unit} {'nữa' if future else 'trước'}"
+    return fmt_dt(val)
+
+
+def fmt_iso(val: datetime | None) -> str:
+    """Định dạng ISO để JavaScript đọc (đồng hồ SLA đếm ngược)."""
+    return val.strftime("%Y-%m-%dT%H:%M:%S") if isinstance(val, datetime) else ""
+
+
 class Department(db.Model):
     __tablename__ = "departments"
 
@@ -281,6 +302,45 @@ class Attachment(db.Model):
         if self.file_size < 1024 * 1024:
             return f"{self.file_size / 1024:.1f} KB"
         return f"{self.file_size / (1024 * 1024):.1f} MB"
+
+
+class KbArticle(db.Model):
+    """Bài viết Kho kiến thức – dùng để gợi ý tự xử lý khi nhân viên gõ tiêu đề phiếu."""
+
+    __tablename__ = "kb_articles"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    category_id = db.Column(
+        db.Integer,
+        db.ForeignKey("categories.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    keywords = db.Column(db.String(400), nullable=True)
+    body = db.Column(db.Text, nullable=False)
+    views = db.Column(db.Integer, nullable=False, default=0)
+    helpful = db.Column(db.Integer, nullable=False, default=0)
+    is_active = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    author_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=now_dt)
+    updated_at = db.Column(db.DateTime, nullable=False, default=now_dt)
+
+    category_rel = db.relationship("Category", foreign_keys=[category_id], lazy="joined")
+    author = db.relationship("User", foreign_keys=[author_id], lazy="joined")
+
+    @property
+    def category(self) -> str:
+        return self.category_rel.name if self.category_rel else ""
+
+    @property
+    def summary(self) -> str:
+        first = next((ln.strip() for ln in self.body.splitlines() if ln.strip()), "")
+        return first if len(first) <= 140 else first[:137].rstrip() + "…"
 
 
 class Notification(db.Model):

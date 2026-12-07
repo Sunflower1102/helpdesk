@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% from "_m.html" import empty_art, tool with context %}
+{% block title %}Kho kiến thức{% endblock %}
+{% block content %}
+<div class="page-h">
+  <div>
+    <h3 class="h-tool">{{ tool('screw') }}Kho kiến thức</h3>
+    <p>Hướng dẫn tự xử lý các sự cố thường gặp – thử trước khi tạo phiếu, nhiều lỗi chỉ mất 2 phút.</p>
+  </div>
+  {% if can_edit %}<a class="btn btn-primary" href="{{ url_for('kb.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Thêm bài viết</a>{% endif %}
+</div>
+
+<form class="d-flex flex-wrap gap-2 mb-3 align-items-end" method="get" role="search" aria-label="Tìm trong Kho kiến thức" data-autosubmit>
+  <div class="kb-search flex-fill">
+    <label class="form-label" for="kq">Bạn đang gặp vấn đề gì?</label>
+    <div class="input-group">
+      <span class="input-group-text bg-white"><i class="bi bi-search" aria-hidden="true"></i></span>
+      <input class="form-control" id="kq" name="q" value="{{ q }}" placeholder="vd: máy in, wifi, quên mật khẩu (gõ có dấu hay không dấu đều được)">
+      <button class="btn btn-primary">Tìm</button>
+    </div>
+  </div>
+  <div>
+    <label class="form-label" for="kc">Danh mục</label>
+    <select class="form-select" id="kc" name="category">
+      <option value="">Tất cả danh mục</option>
+      {% for c in CATEGORIES %}<option {{ 'selected' if cat == c }}>{{ c }}</option>{% endfor %}
+    </select>
+  </div>
+</form>
+
+{% if items %}
+<div class="kb-grid">
+  {% for a in items %}
+  <a class="kb-card" href="{{ url_for('kb.view', aid=a.id) }}">
+    {% if a.category %}<span class="chip align-self-start">{{ a.category }}</span>{% endif %}
+    <h6>{{ a.title }}{% if not a.is_active %} <span class="chip chip-muted">Đang ẩn</span>{% endif %}</h6>
+    <p>{{ a.summary }}</p>
+    <div class="foot">
+      <span><i class="bi bi-eye" aria-hidden="true"></i> {{ a.views }} lượt xem</span>
+      {% if a.helpful %}<span><i class="bi bi-hand-thumbs-up" aria-hidden="true"></i> {{ a.helpful }} người thấy hữu ích</span>{% endif %}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty">
+  {{ empty_art('book') }}
+  <b>Chưa tìm thấy bài viết phù hợp</b>
+  Hãy thử từ khóa khác, hoặc tạo phiếu để bộ phận IT hỗ trợ trực tiếp.
+  <div class="mt-3"><a class="btn btn-primary" href="{{ url_for('tickets.create_ticket') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo phiếu hỗ trợ</a></div>
+</div>
+{% endif %}
+{% endblock %}

@@ -4,14 +4,14 @@ from flask import Flask, g, render_template
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import inspect
 
-from .blueprints import admin_bp, auth_bp, dashboard_bp, notifications_bp, tickets_bp
+from .blueprints import admin_bp, auth_bp, dashboard_bp, kb_bp, notifications_bp, tickets_bp
 from .blueprints.auth import load_logged_in_user
 from .config import BASE_DIR, Config
 from .constants import PRIO, ROLE_NAME, STATUSES
 from .extensions import csrf, db, migrate
-from .models import Category, Department, Notification, fmt_dt
+from .models import Category, Department, Notification, fmt_ago, fmt_dt, fmt_iso
 from .seed import seed_if_empty
-from .services import get_sla_info
+from .services import get_sla_info, seed_kb_if_empty
 
 
 def create_app(config_class=Config) -> Flask:
@@ -28,6 +28,8 @@ def create_app(config_class=Config) -> Flask:
     csrf.init_app(app)
 
     app.jinja_env.filters["dt"] = fmt_dt
+    app.jinja_env.filters["ago"] = fmt_ago
+    app.jinja_env.filters["iso"] = fmt_iso
     app.before_request(load_logged_in_user)
 
     @app.context_processor
@@ -80,6 +82,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(notifications_bp)
+    app.register_blueprint(kb_bp)
 
     # Skip automatic table creation during `flask db ...` migration CLI commands
     is_migrate_cli = len(sys.argv) >= 2 and "db" in sys.argv
@@ -97,5 +100,9 @@ def create_app(config_class=Config) -> Flask:
             # lần chạy đầu bỏ qua bước nạp dữ liệu mẫu (CSDL trống, không đăng nhập được).
             if inspect(db.engine).has_table("users"):
                 seed_if_empty()
+                # CSDL tạo từ phiên bản cũ chưa có bảng kb_articles: create_all() chỉ tạo bảng còn thiếu
+                if not inspect(db.engine).has_table("kb_articles"):
+                    db.create_all()
+                seed_kb_if_empty()
 
     return app

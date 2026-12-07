@@ -6,67 +6,72 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='ui.css') }}">
+<script>try{if(localStorage.getItem("hd_side")==="mini")document.documentElement.classList.add("side-mini")}catch(e){}</script>
 </head>
 <body>
+<a class="skip-link" href="#main">Bỏ qua tới nội dung chính</a>
+{% set ep = request.endpoint or '' %}
+{% macro nav(endpoint_on, href, icon, label, extra='') %}
+<a class="nl" href="{{ href }}"{% if endpoint_on %} aria-current="page"{% endif %}><i class="bi {{ icon }}" aria-hidden="true"></i><span class="nl-t">{{ label }}</span>{{ extra }}</a>
+{% endmacro %}
+<div class="lg-float app-float" aria-hidden="true">{% include "_float.html" %}</div>
 <div class="layout">
-  <aside class="side">
+  <aside class="side" aria-label="Thanh điều hướng">
     <div class="side-top">
       <a class="brand" href="{{ url_for('auth.index') }}">
-        <i class="bi bi-headset"></i>
+        <i class="bi bi-headset" aria-hidden="true"></i>
         <span>IT Helpdesk<small>Minh Phát Enterprise</small></span>
       </a>
       {% if me %}
+      <button class="side-mini-btn" type="button" id="sideMini" aria-pressed="false" aria-label="Thu gọn thanh điều hướng" title="Thu gọn / mở rộng (Ctrl+B)">
+        <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+      </button>
       <button class="btn btn-sm btn-outline-light side-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#sideNav" aria-controls="sideNav" aria-expanded="false" aria-label="Mở menu">
-        <i class="bi bi-list"></i>
+        <i class="bi bi-list" aria-hidden="true"></i>
       </button>
       {% endif %}
     </div>
     {% if me %}
-    {% set ep = request.endpoint %}
     <div id="sideNav" class="side-body collapse">
-      <nav>
+      <nav aria-label="Menu chính">
+        <a class="nl" href="#cmdk" data-bs-toggle="modal" data-bs-target="#cmdk" role="button"><i class="bi bi-search" aria-hidden="true"></i><span class="nl-t">Tìm nhanh</span><kbd>Ctrl K</kbd></a>
         <div class="nav-sec">Hỗ trợ kỹ thuật</div>
-        <a class="nl {{ 'on' if ep in ('tickets.list_tickets','tickets.detail') }}" href="{{ url_for('tickets.list_tickets') }}">
-          <i class="bi bi-ticket-detailed"></i>{{ 'Phiếu của tôi' if me.role == 'employee' else 'Danh sách phiếu' }}
-        </a>
-        <a class="nl {{ 'on' if ep == 'tickets.create_ticket' }}" href="{{ url_for('tickets.create_ticket') }}">
-          <i class="bi bi-plus-circle"></i>Tạo phiếu mới
-        </a>
-        <a class="nl {{ 'on' if ep and ep.startswith('notifications.') }}" href="{{ url_for('notifications.index') }}">
-          <i class="bi bi-bell"></i>Thông báo
-          {% if unread_notifs %}<span class="notif-badge">{{ unread_notifs }}</span>{% endif %}
-        </a>
+        {{ nav(ep in ('tickets.list_tickets','tickets.detail'), url_for('tickets.list_tickets'), 'bi-ticket-detailed', 'Phiếu của tôi' if me.role == 'employee' else 'Danh sách phiếu') }}
+        {% if me.role in ('it_support', 'manager', 'admin') %}
+        {{ nav(ep == 'tickets.board', url_for('tickets.board'), 'bi-kanban', 'Bảng Kanban') }}
+        {% endif %}
+        {{ nav(ep == 'tickets.create_ticket', url_for('tickets.create_ticket'), 'bi-plus-circle', 'Tạo phiếu mới') }}
+        {{ nav(ep.startswith('kb.'), url_for('kb.index'), 'bi-journal-bookmark', 'Kho kiến thức') }}
+        {% set badge %}{% if unread_notifs %}<span class="notif-badge" aria-label="{{ unread_notifs }} chưa đọc">{{ unread_notifs }}</span>{% endif %}{% endset %}
+        {{ nav(ep.startswith('notifications.'), url_for('notifications.index'), 'bi-bell', 'Thông báo', badge) }}
 
         {% if me.role in ('manager', 'admin') %}
-        <div class="nav-sec mt-2">Quản lý & Vận hành</div>
-        <a class="nl {{ 'on' if ep == 'dashboard.index' }}" href="{{ url_for('dashboard.index') }}">
-          <i class="bi bi-bar-chart-line"></i>Thống kê tổng quan
-        </a>
+        <div class="nav-sec mt-2">Quản lý &amp; Vận hành</div>
+        {{ nav(ep == 'dashboard.index', url_for('dashboard.index'), 'bi-bar-chart-line', 'Thống kê tổng quan') }}
         {% endif %}
         {% if me.role == 'admin' %}
-        <a class="nl {{ 'on' if ep and ep.startswith('admin.') }}" href="{{ url_for('admin.index') }}">
-          <i class="bi bi-sliders"></i>Quản trị hệ thống
-        </a>
+        {{ nav(ep.startswith('admin.'), url_for('admin.index'), 'bi-sliders', 'Quản trị hệ thống') }}
         {% endif %}
       </nav>
 
-      <div class="me">
-        <div class="me-head">
-          <div class="avatar">{{ me.initials }}</div>
-          <div style="min-width:0">
-            <b class="text-truncate">{{ me.full_name }}</b>
-            <span class="text-truncate">{{ ROLE_NAME[me.role] }}</span>
-            <span class="text-truncate" style="opacity:.8">{{ me.department }}</span>
+      {# Tài khoản: chỉ hiện ảnh đại diện + tên; bấm vào mới hiện thông tin, đổi mật khẩu, đăng xuất #}
+      <div class="me dropup">
+        <button class="me-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                data-bs-popper-config='{"strategy":"fixed"}' aria-label="Tài khoản: {{ me.full_name }}">
+          <span class="avatar" aria-hidden="true">{{ me.initials }}</span>
+          <span class="me-name text-truncate">{{ me.full_name }}</span>
+          <i class="bi bi-chevron-expand me-name" aria-hidden="true"></i>
+        </button>
+        <div class="dropdown-menu me-menu">
+          <div class="me-info">
+            <span class="avatar" aria-hidden="true">{{ me.initials }}</span>
+            <div style="min-width:0"><b>{{ me.full_name }}</b><small>{{ ROLE_NAME[me.role] }}</small><small>{{ me.department }}</small></div>
           </div>
-        </div>
-        <div class="me-actions">
-          <a class="btn btn-outline-light flex-fill" href="{{ url_for('auth.change_password') }}" title="Đổi mật khẩu">
-            <i class="bi bi-key"></i> Mật khẩu
-          </a>
-          <form method="post" action="{{ url_for('auth.logout') }}" class="flex-fill">
+          <hr class="dropdown-divider">
+          <a class="dropdown-item" href="{{ url_for('auth.change_password') }}"><i class="bi bi-key" aria-hidden="true"></i> Đổi mật khẩu</a>
+          <form method="post" action="{{ url_for('auth.logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-outline-light w-100"><i class="bi bi-box-arrow-right"></i> Thoát</button>
+            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Đăng xuất</button>
           </form>
         </div>
       </div>
@@ -74,17 +79,48 @@
     {% endif %}
   </aside>
 
-  <main class="main">
+  <main class="main" id="main" tabindex="-1">
     {% with msgs = get_flashed_messages(with_categories=true) %}{% for c, m in msgs %}
-    <div class="alert alert-{{ c }} alert-dismissible fade show shadow-sm" role="alert">
-      {{ m }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    <div class="alert alert-{{ c }} alert-dismissible fade show" role="{{ 'alert' if c in ('danger', 'warning') else 'status' }}">
+      {{ m }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
     </div>
     {% endfor %}{% endwith %}
     {% block content %}{% endblock %}
   </main>
 </div>
+{% if me %}
+{# Hộp tìm nhanh: gõ mã phiếu (12, IT-0012) để mở thẳng phiếu, gõ chữ để tìm trong danh sách phiếu #}
+{% macro cmd(href, icon, label, hint) %}<li><a href="{{ href }}"><i class="bi {{ icon }}" aria-hidden="true"></i><span>{{ label }}</span><small>{{ hint }}</small></a></li>{% endmacro %}
+<div class="modal fade cmdk" id="cmdk" tabindex="-1" aria-labelledby="cmdkTitle" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <h2 class="visually-hidden" id="cmdkTitle">Tìm nhanh</h2>
+    <form class="cmdk-in" method="get" action="{{ url_for('tickets.go') }}" role="search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="text" name="code" aria-label="Mã phiếu hoặc từ khóa" placeholder="Mã phiếu (vd: 12, IT-0012) hoặc từ khóa rồi nhấn Enter…" autocomplete="off" autofocus>
+      <kbd>Enter</kbd>
+    </form>
+    <ul class="cmdk-list" aria-label="Đi tới trang">
+      {{ cmd(url_for('tickets.list_tickets'), 'bi-ticket-detailed', 'Phiếu của tôi' if me.role == 'employee' else 'Danh sách phiếu', 'Trang') }}
+      {{ cmd(url_for('tickets.create_ticket'), 'bi-plus-circle', 'Tạo phiếu mới', 'Thao tác') }}
+      {% if me.role in ('it_support', 'manager', 'admin') %}
+      {{ cmd(url_for('tickets.board'), 'bi-kanban', 'Bảng Kanban', 'Trang') }}
+      {{ cmd(url_for('tickets.list_tickets', quick='unassigned'), 'bi-person-dash', 'Phiếu chưa phân công', 'Bộ lọc') }}
+      {{ cmd(url_for('tickets.list_tickets', quick='breached'), 'bi-alarm', 'Phiếu quá hạn SLA', 'Bộ lọc') }}
+      {% endif %}
+      {{ cmd(url_for('tickets.list_tickets', quick='urgent'), 'bi-exclamation-octagon', 'Phiếu khẩn cấp (P1–P2)', 'Bộ lọc') }}
+      {{ cmd(url_for('kb.index'), 'bi-journal-bookmark', 'Kho kiến thức', 'Trang') }}
+      {{ cmd(url_for('notifications.index'), 'bi-bell', 'Thông báo', 'Trang') }}
+      {% if me.role in ('manager', 'admin') %}{{ cmd(url_for('dashboard.index'), 'bi-bar-chart-line', 'Thống kê tổng quan', 'Trang') }}{% endif %}
+      {% if me.role == 'admin' %}{{ cmd(url_for('admin.index'), 'bi-sliders', 'Quản trị hệ thống', 'Trang') }}{% endif %}
+      {{ cmd(url_for('auth.change_password'), 'bi-key', 'Đổi mật khẩu', 'Tài khoản') }}
+    </ul>
+    <div class="cmdk-foot"><span><kbd>Tab</kbd> chọn trang</span><span><kbd>Enter</kbd> mở</span><span><kbd>Esc</kbd> đóng</span></div>
+  </div></div>
+</div>
+{% endif %}
 <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ url_for('static', filename='ui.js') }}"></script>
+<script src="{{ url_for('static', filename='ui-extra.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

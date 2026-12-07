@@ -1,15 +1,15 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_m.html" import when, empty_art with context %}
 {% block title %}Thông báo{% endblock %}
 {% block content %}
 <div class="page-h">
   <div>
-    <h3 class="mb-1">Trung tâm thông báo</h3>
+    <h3>Trung tâm thông báo</h3>
     <p>Cập nhật tiến độ phiếu, bình luận mới và cảnh báo quá hạn SLA.</p>
   </div>
   {% if unread_notifs %}
   <form method="post" action="{{ url_for('notifications.mark_all_read') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-check2-all"></i> Đánh dấu đã đọc tất cả</button>
+    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-check2-all" aria-hidden="true"></i> Đánh dấu đã đọc tất cả</button>
   </form>
   {% endif %}
 </div>
@@ -19,18 +19,18 @@
     {% for n in items %}
     {% set icon = 'bi-exclamation-octagon-fill text-danger' if n.level == 'danger' else ('bi-exclamation-triangle-fill text-warning' if n.level == 'warning' else ('bi-check-circle-fill text-success' if n.level == 'success' else 'bi-info-circle-fill text-primary')) %}
     <a class="notif-item {{ 'unread' if not n.is_read }}" href="{{ url_for('notifications.open_item', nid=n.id) }}">
-      <i class="bi {{ icon }} fs-5 mt-1"></i>
+      <i class="bi {{ icon }} fs-5 mt-1" aria-hidden="true"></i>
       <div class="flex-fill">
         <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-          <strong>{{ n.title }} {% if not n.is_read %}<span class="badge text-bg-primary ms-1">Mới</span>{% endif %}</strong>
-          <span class="small text-secondary">{{ n.created_at|dt }}</span>
+          <strong>{{ n.title }} {% if not n.is_read %}<span class="chip ms-1" style="background:var(--info-bg);color:var(--info)">Mới</span>{% endif %}</strong>
+          <span class="small text-secondary">{{ when(n.created_at) }}</span>
         </div>
         <div class="small text-secondary mt-1">{{ n.message }}</div>
       </div>
     </a>
     {% endfor %}
   {% else %}
-  <div class="empty"><i class="bi bi-bell-slash"></i>Bạn chưa có thông báo nào.</div>
+  <div class="empty">{{ empty_art('bell') }}<b>Bạn chưa có thông báo nào</b>Khi phiếu của bạn được cập nhật, thông báo sẽ hiện ở đây.</div>
   {% endif %}
 </div>
 {% endblock %}

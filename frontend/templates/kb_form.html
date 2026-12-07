@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Sửa bài viết' if a else 'Thêm bài viết' }}{% endblock %}
+{% block content %}
+{% set title = f.get('title', a.title if a else '') %}
+{% set body = f.get('body', a.body if a else '') %}
+{% set keywords = f.get('keywords', (a.keywords or '') if a else '') %}
+{% set cat = f.get('category', a.category if a else '') %}
+{% set active = f.get('is_active', ('1' if (not a or a.is_active) else '0')) %}
+<a class="crumb" href="{{ url_for('kb.view', aid=a.id) if a else url_for('kb.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> {{ 'Quay lại bài viết' if a else 'Kho kiến thức' }}</a>
+<div class="page-h mt-2">
+  <div><h3>{{ 'Sửa bài viết' if a else 'Thêm bài viết mới' }}</h3>
+  <p>Viết ngắn gọn theo từng bước đánh số. Dòng đầu tiên được dùng làm tóm tắt khi gợi ý cho nhân viên.</p></div>
+</div>
+<form class="panel" method="post" style="max-width:900px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3">
+    <label class="form-label" for="kt">Tiêu đề <span class="text-danger" aria-hidden="true">*</span></label>
+    <input class="form-control" id="kt" name="title" maxlength="200" required value="{{ title }}" placeholder="vd: Máy in không in được, lệnh in bị kẹt">
+  </div>
+  <div class="row">
+    <div class="col-md-6 mb-3">
+      <label class="form-label" for="kcat">Danh mục</label>
+      <select class="form-select" id="kcat" name="category">
+        <option value="">Không phân loại</option>
+        {% for c in CATEGORIES %}<option {{ 'selected' if cat == c }}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6 mb-3">
+      <label class="form-label" for="kact">Hiển thị</label>
+      <select class="form-select" id="kact" name="is_active">
+        <option value="1" {{ 'selected' if active == '1' }}>Hiện cho mọi người</option>
+        <option value="0" {{ 'selected' if active == '0' }}>Ẩn (chỉ bộ phận IT thấy)</option>
+      </select>
+    </div>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="kkw">Từ khóa gợi ý</label>
+    <input class="form-control" id="kkw" name="keywords" maxlength="400" value="{{ keywords }}" aria-describedby="kkwHelp" placeholder="máy in, printer, kẹt lệnh in">
+    <div class="form-text" id="kkwHelp">Các từ nhân viên hay gõ khi gặp lỗi này, cách nhau bằng dấu phẩy. Giúp hệ thống gợi ý chính xác hơn.</div>
+  </div>
+  <div class="mb-4">
+    <label class="form-label" for="kb">Nội dung <span class="text-danger" aria-hidden="true">*</span></label>
+    <textarea class="form-control" id="kb" name="body" rows="12" required>{{ body }}</textarea>
+  </div>
+  <button class="btn btn-primary px-4"><i class="bi bi-check-lg" aria-hidden="true"></i> Lưu bài viết</button>
+  <a class="btn btn-link text-secondary" href="{{ url_for('kb.view', aid=a.id) if a else url_for('kb.index') }}">Hủy</a>
+</form>
+{% endblock %}

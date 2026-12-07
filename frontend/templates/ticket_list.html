@@ -1,17 +1,20 @@
-{% extends "base.html" %}{% from "_m.html" import prio, status with context %}
+{% extends "base.html" %}{% from "_m.html" import prio, status, sla_pill, when, empty_art, tool with context %}
 {% block title %}Danh sách phiếu{% endblock %}
 {% block content %}
 {% set is_it = me.role in ('it_support', 'manager', 'admin') %}
 {% set is_mgr = me.role in ('manager', 'admin') %}
 <div class="page-h">
   <div>
-    <h3 class="mb-1">{{ 'Phiếu của tôi' if me.role == 'employee' else 'Danh sách phiếu hỗ trợ' }}</h3>
-    <p>Hiển thị {{ rows|length }} / {{ pagination.total }} phiếu</p>
+    <h3 class="h-tool">{{ tool('hammer') }}{{ 'Phiếu của tôi' if me.role == 'employee' else 'Danh sách phiếu hỗ trợ' }}</h3>
+    <p>Hiển thị {{ rows|length }} / {{ pagination.total }} phiếu · nhấn <kbd>/</kbd> để tìm nhanh</p>
   </div>
-  <a class="btn btn-primary" href="{{ url_for('tickets.create_ticket') }}"><i class="bi bi-plus-lg"></i> Tạo phiếu mới</a>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if is_it %}<a class="btn btn-outline-secondary" href="{{ url_for('tickets.board') }}"><i class="bi bi-kanban" aria-hidden="true"></i> Xem dạng Kanban</a>{% endif %}
+    <a class="btn btn-primary" href="{{ url_for('tickets.create_ticket') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo phiếu mới</a>
+  </div>
 </div>
 
-<div class="qtabs">
+<nav class="qtabs" aria-label="Lọc nhanh">
   {% set tabs = [
     ('all', 'Tất cả', counts.all),
     ('open', 'Đang mở', counts.open),
@@ -21,43 +24,55 @@
     ('closed', 'Đã đóng', counts.closed)
   ] %}
   {% for key, label, cnt in tabs %}
-  <a class="qtab {{ 'on' if f.quick == key }}" href="{{ url_for('tickets.list_tickets', quick=key, sort=f.sort) }}">
+  <a class="qtab" href="{{ url_for('tickets.list_tickets', quick=key, sort=f.sort) }}"{% if f.quick == key %} aria-current="page"{% endif %}>
     {{ label }} <span class="cnt">{{ cnt }}</span>
   </a>
   {% endfor %}
-</div>
+</nav>
 
-<form class="panel mb-3 row g-2 align-items-end" method="get">
+<form class="panel mb-3 row g-2 align-items-end" method="get" role="search" aria-label="Bộ lọc phiếu" data-autosubmit>
   <input type="hidden" name="quick" value="{{ f.quick }}">
-  <div class="col-lg-3">
-    <label class="form-label">Tìm kiếm</label>
-    <input class="form-control" name="q" value="{{ f.q }}" placeholder="Mã phiếu, tiêu đề, mô tả...">
+  <div class="col-lg-4">
+    <label class="form-label" for="fq">Tìm kiếm</label>
+    <div class="input-group">
+      <input class="form-control" id="fq" name="q" value="{{ f.q }}" placeholder="Mã phiếu, tiêu đề, mô tả…">
+      <button class="btn btn-primary" aria-label="Tìm"><i class="bi bi-search" aria-hidden="true"></i></button>
+    </div>
   </div>
   <div class="col-6 col-lg-2">
-    <label class="form-label">Trạng thái</label>
-    <select class="form-select" name="status">
+    <label class="form-label" for="fs">Trạng thái</label>
+    <select class="form-select" id="fs" name="status">
       <option value="">Tất cả</option>
       {% for s in STATUSES %}<option {{ 'selected' if f.status == s }}>{{ s }}</option>{% endfor %}
     </select>
   </div>
   <div class="col-6 col-lg-2">
-    <label class="form-label">Ưu tiên</label>
-    <select class="form-select" name="priority">
+    <label class="form-label" for="fp">Ưu tiên</label>
+    <select class="form-select" id="fp" name="priority">
       <option value="">Tất cả</option>
       {% for p in PRIO %}<option value="{{ p }}" {{ 'selected' if f.priority == p }}>{{ p }} · {{ PRIO[p][0] }}</option>{% endfor %}
     </select>
   </div>
   <div class="col-6 col-lg-2">
-    <label class="form-label">Danh mục</label>
-    <select class="form-select" name="category">
+    <label class="form-label" for="fc">Danh mục</label>
+    <select class="form-select" id="fc" name="category">
       <option value="">Tất cả</option>
       {% for c in CATEGORIES %}<option {{ 'selected' if f.category == c }}>{{ c }}</option>{% endfor %}
     </select>
   </div>
+  <div class="col-6 col-lg-2">
+    <label class="form-label" for="fo">Sắp xếp</label>
+    <select class="form-select" id="fo" name="sort">
+      <option value="default" {{ 'selected' if f.sort == 'default' }}>Mặc định (Ưu tiên)</option>
+      <option value="newest" {{ 'selected' if f.sort == 'newest' }}>Mới tạo nhất</option>
+      <option value="updated" {{ 'selected' if f.sort == 'updated' }}>Cập nhật gần nhất</option>
+      <option value="priority" {{ 'selected' if f.sort == 'priority' }}>Ưu tiên P1 → P4</option>
+    </select>
+  </div>
   {% if is_it %}
   <div class="col-6 col-lg-3">
-    <label class="form-label">Phòng ban</label>
-    <select class="form-select" name="department">
+    <label class="form-label" for="fd">Phòng ban</label>
+    <select class="form-select" id="fd" name="department">
       <option value="">Tất cả phòng ban</option>
       {% for d in DEPTS %}<option {{ 'selected' if f.department == d }}>{{ d }}</option>{% endfor %}
     </select>
@@ -65,64 +80,65 @@
   {% endif %}
   {% if is_mgr %}
   <div class="col-6 col-lg-3">
-    <label class="form-label">Người xử lý</label>
-    <select class="form-select" name="assignee">
+    <label class="form-label" for="fa">Người xử lý</label>
+    <select class="form-select" id="fa" name="assignee">
       <option value="">Tất cả kỹ thuật viên</option>
       <option value="none" {{ 'selected' if f.assignee == 'none' }}>Chưa phân công</option>
       {% for u in staff %}<option value="{{ u.id }}" {{ 'selected' if f.assignee == u.id|string }}>{{ u.full_name }}</option>{% endfor %}
     </select>
   </div>
   {% endif %}
-  <div class="col-6 col-lg-2">
-    <label class="form-label">Sắp xếp</label>
-    <select class="form-select" name="sort">
-      <option value="default" {{ 'selected' if f.sort == 'default' }}>Mặc định (Ưu tiên)</option>
-      <option value="newest" {{ 'selected' if f.sort == 'newest' }}>Mới tạo nhất</option>
-      <option value="updated" {{ 'selected' if f.sort == 'updated' }}>Cập nhật gần nhất</option>
-      <option value="priority" {{ 'selected' if f.sort == 'priority' }}>Ưu tiên P1 → P4</option>
-    </select>
+  {% if f.q or f.status or f.priority or f.category or f.department or f.assignee %}
+  <div class="col-auto">
+    <a class="btn btn-outline-secondary" href="{{ url_for('tickets.list_tickets', quick=f.quick) }}"><i class="bi bi-x-lg" aria-hidden="true"></i> Xóa bộ lọc</a>
   </div>
-  <div class="col-lg-2 d-flex gap-2">
-    <button class="btn btn-primary flex-fill"><i class="bi bi-funnel"></i> Lọc</button>
-    <a class="btn btn-outline-secondary" href="{{ url_for('tickets.list_tickets') }}" title="Xóa bộ lọc"><i class="bi bi-x-lg"></i></a>
-  </div>
+  {% endif %}
 </form>
 
-<div class="panel p-0" style="overflow-x:auto">
+<div class="panel p-0 tbl-card">
 {% if rows %}
-<table class="tbl">
+{# Thanh cuộn ngang phía trên bảng (đồng bộ với thanh dưới) – không phải kéo xuống cuối mới cuộn được #}
+<div class="tbl-top" aria-hidden="true"><div></div></div>
+<div class="tbl-scroll" tabindex="0" role="region" aria-label="Bảng phiếu, cuộn ngang để xem thêm cột">
+<table class="tbl tbl-tickets">
+  <caption class="visually-hidden">Danh sách phiếu hỗ trợ, trang {{ pagination.page }}</caption>
   <thead>
     <tr>
-      <th>Mã phiếu</th><th>Tiêu đề</th><th>Danh mục</th><th>Ưu tiên</th><th>Trạng thái</th><th>SLA</th>
-      {% if me.role != 'employee' %}<th>Người tạo</th>{% endif %}
-      <th>Người xử lý</th><th>Ngày tạo</th>
+      <th scope="col">Mã phiếu</th><th scope="col">Tiêu đề</th><th scope="col">Danh mục</th><th scope="col">Ưu tiên</th><th scope="col">Trạng thái</th><th scope="col">SLA</th>
+      {% if me.role != 'employee' %}<th scope="col">Người tạo</th>{% endif %}
+      <th scope="col">Người xử lý</th><th scope="col">Tạo lúc</th>
     </tr>
   </thead>
   <tbody>
   {% for t in rows %}
   {% set att_cnt = t.attachments.count() %}
   {% set cmt_cnt = t.comments.count() if is_it else t.comments.filter_by(is_internal=False).count() %}
-  {% set sl = sla_info(t) %}
   <tr class="row-{{ t.priority }}">
     <td><a class="code" href="{{ url_for('tickets.detail', tid=t.id) }}">{{ t.ticket_code }}</a></td>
-    <td style="min-width:240px">
+    <td class="wrap">
       <a class="tt" href="{{ url_for('tickets.detail', tid=t.id) }}">{{ t.title }}</a>
-      {% if att_cnt %}<span class="meta-ico" title="{{ att_cnt }} tệp đính kèm"><i class="bi bi-paperclip"></i>{{ att_cnt }}</span>{% endif %}
-      {% if cmt_cnt %}<span class="meta-ico" title="{{ cmt_cnt }} bình luận"><i class="bi bi-chat-left-text"></i>{{ cmt_cnt }}</span>{% endif %}
+      {% if att_cnt %}<span class="meta-ico" title="{{ att_cnt }} tệp đính kèm"><i class="bi bi-paperclip" aria-hidden="true"></i>{{ att_cnt }}<span class="visually-hidden"> tệp đính kèm</span></span>{% endif %}
+      {% if cmt_cnt %}<span class="meta-ico" title="{{ cmt_cnt }} bình luận"><i class="bi bi-chat-left-text" aria-hidden="true"></i>{{ cmt_cnt }}<span class="visually-hidden"> bình luận</span></span>{% endif %}
     </td>
     <td>{{ t.category }}</td>
     <td>{{ prio(t.priority) }}</td>
     <td>{{ status(t.status) }}</td>
-    <td><span class="sla {{ sl.css }}" title="Hạn SLA: {{ t.sla_due_at|dt }}"><i class="bi bi-clock"></i> {{ sl.label }}</span></td>
-    {% if me.role != 'employee' %}<td>{{ t.requester }}<div class="small text-secondary">{{ t.department }}</div></td>{% endif %}
+    <td>{{ sla_pill(t, sla_info(t)) }}</td>
+    {% if me.role != 'employee' %}<td>{{ t.requester }}<div class="small text-secondary dept" title="{{ t.department }}">{{ t.department }}</div></td>{% endif %}
     <td>{{ t.assignee or '—' }}</td>
-    <td class="text-secondary small">{{ t.created_at|dt }}</td>
+    <td class="text-secondary small">{{ when(t.created_at) }}</td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
-<div class="empty"><i class="bi bi-inbox"></i>Không có phiếu nào phù hợp.<br>Thử bỏ bớt bộ lọc hoặc tạo phiếu mới.</div>
+<div class="empty">
+  {{ empty_art('inbox') }}
+  <b>Không có phiếu nào phù hợp</b>
+  Thử bỏ bớt bộ lọc, hoặc tạo phiếu mới nếu bạn đang gặp sự cố.
+  <div class="mt-3"><a class="btn btn-primary" href="{{ url_for('tickets.create_ticket') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo phiếu mới</a></div>
+</div>
 {% endif %}
 </div>
 
@@ -136,7 +152,7 @@
     {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
       {% if p %}
       <li class="page-item {{ 'active' if p == pagination.page }}">
-        <a class="page-link" href="{{ url_for('tickets.list_tickets', page=p, **f) }}">{{ p }}</a>
+        <a class="page-link" href="{{ url_for('tickets.list_tickets', page=p, **f) }}"{% if p == pagination.page %} aria-current="page"{% endif %}>{{ p }}</a>
       </li>
       {% else %}
       <li class="page-item disabled"><span class="page-link">…</span></li>

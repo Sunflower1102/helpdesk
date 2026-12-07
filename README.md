@@ -15,7 +15,7 @@ Hệ thống quản lý yêu cầu hỗ trợ CNTT nội bộ (IT Helpdesk) chu�
   - **Nhân viên (`employee`):** Tạo phiếu mới kèm ảnh chụp lỗi / tài liệu (tối đa 5 MB), theo dõi tiến độ SLA, bình luận, xác nhận đóng phiếu + đánh giá **CSAT (1–5 sao)** hoặc yêu cầu xử lý lại.
 - **Đếm ngược & Leo thang SLA tự động:** Tính hạn xử lý theo `P1` (2g), `P2` (4g), `P3` (8g), `P4` (24g), hiển thị nhãn trực quan và tự động cảnh báo Quản lý IT khi quá hạn (hệ thống kiểm tra mỗi khi có người mở danh sách phiếu hoặc trang Thống kê). Nếu Quản lý IT đổi mức ưu tiên, hạn SLA được tính lại theo mức mới.
 - **Một nguồn quy tắc duy nhất:** ma trận chuyển trạng thái theo vai trò nằm trong hàm `allowed_actions()` (`backend/blueprints/tickets.py`); giao diện dùng hàm này để hiện nút, máy chủ dùng chính hàm này để kiểm tra thao tác.
-- **Kiểm thử tự động:** `tests/test_tu_dong.py` – 37 mục kiểm tra (TC01–TC30 và các kiểm tra bổ sung).
+- **Kiểm thử tự động:** `tests/test_tu_dong.py` – 49 mục kiểm tra (TC01–TC30 và các kiểm tra bổ sung).
 - **Thông báo đa kênh:** Trung tâm thông báo nội bộ (`/notifications`) kèm chuông đỏ; hỗ trợ gửi **Email SMTP** và webhook **Microsoft Teams / Slack** ở luồng nền.
 - **Thống kê tổng quan (`/dashboard`):** 6 chỉ số KPI (bao gồm **MTTR**, **FRT**, **% đạt SLA**, **CSAT ★**), 6 biểu đồ tương tác (Chart.js tự host, nhấn để lọc phiếu), bộ lọc 7/14/30 ngày và xuất báo cáo **Excel (`.xlsx`)**, **PDF (`.pdf`)**, **CSV (`.csv`)**.
 - **Hoạt động hoàn toàn nội bộ (không phụ thuộc CDN):** Bootstrap 5.3.3, Bootstrap Icons 1.11.3 và Chart.js 4.4.3 đều được tự host trong `frontend/static/vendor/`.

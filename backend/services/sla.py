@@ -11,9 +11,9 @@ def _fmt_delta(total_minutes: int) -> str:
     days, rem = divmod(mins, 1440)
     hours, m = divmod(rem, 60)
     if days > 0:
-        return f"{days}n {hours}g"
+        return f"{days} ngày {hours} giờ" if hours else f"{days} ngày"
     if hours > 0:
-        return f"{hours}g {m}p"
+        return f"{hours} giờ {m} phút" if m else f"{hours} giờ"
     return f"{max(1, m)} phút"
 
 

@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% from "_m.html" import when with context %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{{ url_for('kb.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Kho kiến thức</a>
+<div class="page-h mt-2">
+  <div>
+    <h3>{{ a.title }}</h3>
+    <p>{% if a.category %}{{ a.category }} · {% endif %}cập nhật {{ when(a.updated_at) }} · {{ a.views }} lượt xem</p>
+  </div>
+  {% if can_edit %}<a class="btn btn-outline-secondary" href="{{ url_for('kb.edit', aid=a.id) }}"><i class="bi bi-pencil" aria-hidden="true"></i> Sửa bài</a>{% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <article class="panel">
+      <div class="kb-body">{{ a.body }}</div>
+    </article>
+    <div class="panel mt-4 d-flex flex-wrap gap-3 align-items-center justify-content-between">
+      <div>
+        <b>Bài viết có giúp bạn xử lý được sự cố không?</b>
+        <div class="small text-secondary">{% if a.helpful %}{{ a.helpful }} người đã tự xử lý được nhờ bài này.{% else %}Hãy cho chúng tôi biết để cải thiện nội dung.{% endif %}</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <form method="post" action="{{ url_for('kb.helpful', aid=a.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-success"><i class="bi bi-hand-thumbs-up" aria-hidden="true"></i> Có, đã xử lý xong</button>
+        </form>
+        <a class="btn btn-outline-primary" href="{{ url_for('tickets.create_ticket') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Chưa, tạo phiếu hỗ trợ</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <aside class="panel" aria-labelledby="hRel">
+      <h5 id="hRel"><i class="bi bi-journal-text text-primary" aria-hidden="true"></i> Bài viết liên quan</h5>
+      {% for r in related %}
+      <a class="d-block py-2 border-bottom text-decoration-none" href="{{ url_for('kb.view', aid=r.id) }}">
+        <span class="tt">{{ r.title }}</span>
+      </a>
+      {% else %}
+      <p class="small text-secondary mb-0">Chưa có bài viết khác cùng danh mục.</p>
+      {% endfor %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

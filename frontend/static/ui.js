@@ -1,32 +1,19 @@
-/* ui.js – hiệu ứng tương tác (nạp sau bootstrap.bundle.min.js). Không phụ thuộc thư viện nào khác. */
+/* ui.js – tương tác cơ bản dùng chung (nạp sau bootstrap.bundle.min.js). Hiệu ứng sự kiện và Ctrl+K nằm ở ui-extra.js.
+   Nguyên tắc: hiệu ứng chỉ chạy khi có sự kiện và chạy MỘT lần; tắt hết nếu hệ điều hành bật "giảm chuyển động". */
 (function () {
   "use strict";
-  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
-  /* 1. Gợn sóng khi bấm nút */
-  document.addEventListener("pointerdown", function (e) {
-    var btn = e.target.closest && e.target.closest(".btn");
-    if (!btn || reduce || btn.disabled) return;
-    var r = btn.getBoundingClientRect(), size = Math.max(r.width, r.height);
-    var s = document.createElement("span");
-    s.className = "ui-ripple";
-    s.style.width = s.style.height = size + "px";
-    s.style.left = (e.clientX - r.left - size / 2) + "px";
-    s.style.top = (e.clientY - r.top - size / 2) + "px";
-    btn.appendChild(s);
-    setTimeout(function () { s.remove(); }, 650);
-  });
-
-  /* 2. Hộp thoại xác nhận cho form có data-confirm (chạy trước bước 3) */
+  /* 1. Hộp thoại xác nhận cho form có data-confirm */
   var confirmModal = null, pending = null;
   function buildConfirm() {
     var el = document.createElement("div");
     el.className = "modal fade"; el.tabIndex = -1; el.setAttribute("aria-hidden", "true");
+    el.setAttribute("aria-labelledby", "uiConfirmTitle");
     el.innerHTML =
       '<div class="modal-dialog modal-dialog-centered" style="max-width:420px"><div class="modal-content"><div class="modal-body p-4">' +
       '<div class="ui-confirm-ico"><i class="bi bi-exclamation-triangle"></i></div>' +
-      '<h5 class="mb-2">Xác nhận thao tác</h5><p class="text-secondary mb-4 ui-confirm-msg"></p>' +
+      '<h5 class="mb-2" id="uiConfirmTitle">Xác nhận thao tác</h5><p class="text-secondary mb-4 ui-confirm-msg"></p>' +
       '<div class="d-flex gap-2 justify-content-end"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>' +
       '<button type="button" class="btn ui-confirm-ok"></button></div></div></div></div>';
     document.body.appendChild(el);
@@ -57,85 +44,100 @@
     bootstrap.Modal.getOrCreateInstance(confirmModal).show();
   }, true);
 
-  /* 3. Khóa nút + vòng quay khi đang gửi form – chống bấm đúp gửi trùng */
+  /* 2. Khóa nút + vòng quay khi đang gửi form – chống bấm đúp gửi trùng */
   document.addEventListener("submit", function (e) {
-    if (e.defaultPrevented) return;              // bị chặn bởi kiểm tra phía trình duyệt / hộp xác nhận
+    if (e.defaultPrevented) return;
     var form = e.target;
     if ((form.method || "get").toLowerCase() !== "post") return;
     var btn = e.submitter || form.querySelector("button:not([type=button]),input[type=submit]");
     if (!btn) return;
-    // Đợi trình duyệt lấy xong dữ liệu form (kể cả name/value của nút bấm) rồi mới khóa nút
     setTimeout(function () {
       btn.classList.add("is-loading");
       btn.insertAdjacentHTML("afterbegin", '<span class="ui-spin" aria-hidden="true"></span>');
       $$("button,input[type=submit]", form).forEach(function (b) { b.disabled = true; });
     }, 0);
   });
-  window.addEventListener("pageshow", function (ev) {        // quay lại bằng nút Back: mở khóa nút
+  window.addEventListener("pageshow", function (ev) {
     if (!ev.persisted) return;
     $$(".btn.is-loading").forEach(function (b) { b.classList.remove("is-loading"); var s = b.querySelector(".ui-spin"); if (s) s.remove(); });
     $$("form button:disabled,form input[type=submit]:disabled").forEach(function (b) { b.disabled = false; });
   });
 
-  /* 4. Thông báo flash tự ẩn (lỗi thì giữ lại cho người dùng đọc) */
+  /* 3. Thông báo flash tự ẩn (lỗi thì giữ lại cho người dùng đọc) */
   $$(".main > .alert").forEach(function (a) {
     if (a.classList.contains("alert-danger")) return;
-    var ms = a.classList.contains("alert-warning") ? 7000 : 5000;
+    var ms = a.classList.contains("alert-warning") ? 8000 : 5000;
     var bar = document.createElement("div");
     bar.className = "ui-timer"; bar.style.animationDuration = ms + "ms";
     a.appendChild(bar);
     var close = function () {
-      if (a.matches(":hover")) { setTimeout(close, 1500); return; }
+      if (a.matches(":hover") || a.contains(document.activeElement)) { setTimeout(close, 1500); return; }
       if (window.bootstrap) bootstrap.Alert.getOrCreateInstance(a).close(); else a.remove();
     };
     setTimeout(close, ms);
   });
 
-  /* 5. Số liệu trên thẻ thống kê đếm tăng dần */
-  if (!reduce) {
-    $$(".stat .n").forEach(function (el) {
-      var node = Array.prototype.find.call(el.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); });
-      if (!node) return;
-      var m = node.textContent.match(/^(\s*)([\d]+(?:[.,]\d+)?)(.*)$/s);
-      if (!m) return;
-      var target = parseFloat(m[2].replace(",", ".")), dec = (m[2].split(/[.,]/)[1] || "").length;
-      if (!target) return;
-      var t0 = null, dur = 900;
-      var step = function (ts) {
-        t0 = t0 || ts;
-        var k = Math.min(1, (ts - t0) / dur), v = target * (1 - Math.pow(1 - k, 3));
-        node.textContent = m[1] + v.toFixed(dec) + m[3];
-        if (k < 1) requestAnimationFrame(step); else node.textContent = m[1] + m[2] + m[3];
-      };
-      requestAnimationFrame(step);
-    });
-  }
+  /* 4. Chú thích (tooltip) + nhãn cho trình đọc màn hình ở nút chỉ có biểu tượng */
+  $$(".main [title]").forEach(function (el) {
+    if (!el.getAttribute("aria-label") && !el.textContent.trim()) el.setAttribute("aria-label", el.getAttribute("title"));
+    if (window.bootstrap && el.matches(".btn,.sla,a,.c")) {
+      bootstrap.Tooltip.getOrCreateInstance(el, { trigger: "hover focus", delay: { show: 250, hide: 0 } });
+    }
+  });
 
-  /* 6. Chú thích (tooltip) cho nút chỉ có biểu tượng và nhãn SLA */
-  if (window.bootstrap) {
-    $$(".main .btn[title], .main .sla[title], .main a[title]").forEach(function (el) {
-      bootstrap.Tooltip.getOrCreateInstance(el, { trigger: "hover", delay: { show: 250, hide: 0 } });
-    });
-  }
-
-  /* 7. Bấm vào cả hàng trong bảng phiếu để mở chi tiết */
+  /* 5. Bấm vào cả hàng trong bảng phiếu để mở chi tiết (liên kết mã phiếu vẫn dùng được bằng bàn phím) */
   $$(".tbl tbody tr").forEach(function (tr) {
     var link = tr.querySelector("a.code");
     if (!link) return;
     tr.style.cursor = "pointer";
     tr.addEventListener("click", function (e) {
       if (e.target.closest("a,button,input,select,textarea,label,form")) return;
-      if (window.getSelection && String(window.getSelection())) return;   // đang bôi đen chữ
+      if (window.getSelection && String(window.getSelection())) return;
       if (e.ctrlKey || e.metaKey) window.open(link.href, "_blank"); else window.location = link.href;
     });
   });
 
-  /* 8. Phím "/" để nhảy tới ô tìm kiếm */
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
-    var tag = (document.activeElement && document.activeElement.tagName) || "";
-    if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-    var q = document.querySelector('input[name="q"]');
-    if (q) { e.preventDefault(); q.focus(); q.select(); }
+  /* 6. Bộ lọc tự áp dụng khi đổi lựa chọn */
+  $$("form[data-autosubmit] select").forEach(function (s) {
+    s.addEventListener("change", function () { var f = s.form; if (f.requestSubmit) f.requestSubmit(); else f.submit(); });
+  });
+
+  /* 7. Xem ảnh đính kèm (nút bọc ảnh – mở được bằng bàn phím) */
+  $$("[data-img]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var m = document.getElementById("imgModal"); if (!m) return;
+      var img = document.getElementById("imgModalSrc");
+      img.src = b.dataset.img; img.alt = b.dataset.name || "";
+      document.getElementById("imgModalTitle").textContent = b.dataset.name || "";
+      bootstrap.Modal.getOrCreateInstance(m).show();
+    });
+  });
+
+  /* 8. Kéo-thả tệp + xem trước */
+  $$(".drop").forEach(function (zone) {
+    var input = zone.querySelector("input[type=file]"), list = zone.parentNode.querySelector(".drop-list");
+    function render() {
+      if (!list) return;
+      list.innerHTML = "";
+      Array.prototype.forEach.call(input.files, function (f) {
+        var d = document.createElement("div"); d.className = "f";
+        if (/^image\//.test(f.type)) { var im = document.createElement("img"); im.alt = ""; im.src = URL.createObjectURL(f); d.appendChild(im); }
+        else d.insertAdjacentHTML("beforeend", '<i class="bi bi-file-earmark-text"></i>');
+        var kb = f.size / 1024, sp = document.createElement("span");
+        sp.textContent = f.name + " · " + (kb < 1024 ? kb.toFixed(0) + " KB" : (kb / 1024).toFixed(1) + " MB");
+        d.appendChild(sp); list.appendChild(d);
+      });
+    }
+    ["dragenter", "dragover"].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add("over"); }); });
+    ["dragleave", "drop"].forEach(function (ev) { zone.addEventListener(ev, function () { zone.classList.remove("over"); }); });
+    zone.addEventListener("drop", function (e) { e.preventDefault(); if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; render(); } });
+    input.addEventListener("change", render);
+  });
+
+  /* 9. Bộ đếm ký tự */
+  $$("[data-count]").forEach(function (el) {
+    var out = document.getElementById(el.dataset.count), max = +el.getAttribute("maxlength");
+    var upd = function () { out.textContent = el.value.length + "/" + max; out.classList.toggle("near", el.value.length > max * 0.85); };
+    el.addEventListener("input", upd); upd();
   });
 })();

@@ -6,12 +6,13 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='ui.css') }}">
 </head>
 <body>
-<div class="lg">
+<main class="lg">
   <!-- ===== Bên trái: giới thiệu ===== -->
-  <section class="lg-art">
+  <section class="lg-art" aria-label="Giới thiệu hệ thống">
+    <i class="bi bi-gear-wide-connected lg-biggear a" aria-hidden="true"></i>
+    <i class="bi bi-gear-wide-connected lg-biggear b" aria-hidden="true"></i>
     <div class="lg-top">
       <div class="brand" style="margin:0">
         <i class="bi bi-headset"></i>
@@ -34,7 +35,7 @@
               <div class="lg-code">IT-0017</div>
               <div class="lg-title">Máy in tầng 2 không in được</div>
             </div>
-            <span class="lg-sla"><i class="bi bi-clock"></i> Còn 6g 20p</span>
+            <span class="lg-sla"><i class="bi bi-clock"></i> Còn 6 giờ 20 phút</span>
           </div>
           <div class="d-flex gap-2 mt-2">
             <span class="lg-chip p3">P3 · Trung bình</span><span class="lg-chip st">Đang xử lý</span>
@@ -63,6 +64,18 @@
 
   <!-- ===== Bên phải: form đăng nhập ===== -->
   <section class="lg-side">
+    {# Nền: các biểu tượng thiết bị IT trôi chậm từ dưới lên – chỉ để trang trí #}
+    <div class="lg-float" aria-hidden="true">
+      {% include "_float.html" %}
+    </div>
+    {# Đồ nghề "đang sửa lỗi" gắn ở 4 góc khung đăng nhập #}
+    <div class="lg-stage">
+    <div class="lg-deco" aria-hidden="true">
+      <div class="dz dz-gears"><i class="bi bi-gear-fill g1"></i><i class="bi bi-gear-fill g2"></i></div>
+      <div class="dz dz-hammer"><i class="bi bi-bug-fill bug"></i><i class="bi bi-hammer ham"></i><span class="spark"></span></div>
+      <div class="dz dz-wrench"><i class="bi bi-nut-fill nut"></i><i class="bi bi-wrench-adjustable wr"></i></div>
+      <div class="dz dz-term"><span class="typing">&gt; fix --network ✓</span><b class="caret"></b></div>
+    </div>
     <div class="lg-card">
       <div class="lg-head">
         <div class="lg-badge"><i class="bi bi-shield-lock"></i></div>
@@ -73,10 +86,10 @@
       </div>
 
       {% with msgs = get_flashed_messages(with_categories=true) %}{% for c, m in msgs %}
-      <div class="alert alert-{{ c }} py-2 small d-flex align-items-center gap-2"><i class="bi bi-exclamation-circle"></i>{{ m }}</div>
+      <div role="alert" class="alert alert-{{ c }} py-2 small d-flex align-items-center gap-2"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>{{ m }}</div>
       {% endfor %}{% endwith %}
 
-      <form method="post">
+      <form method="post" id="loginForm" data-next="{{ url_for('auth.index') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="lg-grp">
           <label class="form-label" for="u">Tên đăng nhập</label>
@@ -109,8 +122,9 @@
 
       <div class="lg-help"><i class="bi bi-info-circle"></i> Quên mật khẩu? Liên hệ <b class="text-nowrap">Bộ phận CNTT / IT</b>.</div>
     </div>
+    </div>
   </section>
-</div>
+</main>
 <script>
 const pw=document.getElementById('p'),btn=document.getElementById('togglePw');
 btn.onclick=()=>{const show=pw.type==='password';pw.type=show?'text':'password';btn.innerHTML=show?'<i class="bi bi-eye-slash"></i>':'<i class="bi bi-eye"></i>'};
@@ -121,5 +135,8 @@ document.querySelectorAll('#demoAcc button').forEach(b=>b.onclick=()=>{
 });
 </script>
 <script src="{{ url_for('static', filename='ui.js') }}"></script>
+{# Tên lửa bay ngang mép trên màn hình theo tiến độ đăng nhập #}
+<div class="rk" id="rk" aria-hidden="true"><div class="rk-bar"></div><div class="rk-ship"><span class="rk-flame"></span><i class="bi bi-rocket-takeoff-fill"></i></div></div>
+<script src="{{ url_for('static', filename='login-fx.js') }}"></script>
 </body>
 </html>

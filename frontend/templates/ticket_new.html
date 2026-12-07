@@ -1,72 +1,135 @@
-{% extends "base.html" %}{% block title %}Tạo phiếu mới{% endblock %}
+{% extends "base.html" %}{% block title %}Tạo phiếu mới{% endblock %}{% from "_m.html" import tool with context %}
 {% block content %}
+{% set sel_p = f.get('priority', '') %}
 <div class="page-h">
-  <div><h3 class="mb-1">Tạo phiếu yêu cầu hỗ trợ</h3><p>Mô tả rõ sự cố và đính kèm ảnh chụp màn hình (nếu có) để kỹ thuật viên xử lý nhanh hơn.</p></div>
+  <div><h3 class="h-tool">{{ tool('screw') }}Tạo phiếu yêu cầu hỗ trợ</h3><p>Mô tả rõ sự cố và đính kèm ảnh chụp màn hình (nếu có) để kỹ thuật viên xử lý nhanh hơn.</p></div>
 </div>
 <div class="row g-4">
-  <div class="col-xl-7">
-    <form class="panel" method="post" enctype="multipart/form-data" id="newForm">
+  <div class="col-xl-8">
+    <form class="panel" method="post" enctype="multipart/form-data" id="newForm" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="mb-3">
-        <label class="form-label" for="title">Tiêu đề <span class="text-danger">*</span></label>
-        <input id="title" name="title" class="form-control" maxlength="120" required value="{{ f.get('title','') }}" placeholder="Ví dụ: Máy in tầng 2 không in được">
+        <div class="d-flex justify-content-between align-items-end">
+          <label class="form-label" for="title">Tiêu đề <span class="text-danger" aria-hidden="true">*</span></label>
+          <span class="char-count" id="titleCount" aria-live="off"></span>
+        </div>
+        <input id="title" name="title" class="form-control" maxlength="120" required aria-required="true" data-count="titleCount"
+               value="{{ f.get('title','') }}" placeholder="Ví dụ: Máy in tầng 2 không in được" autocomplete="off" aria-describedby="kbBox">
+        {# Gợi ý Kho kiến thức hiện khi gõ tiêu đề – nhân viên có thể tự xử lý ngay #}
+        <div id="kbBox" aria-live="polite"></div>
       </div>
       <div class="row">
         <div class="col-md-6 mb-3">
-          <label class="form-label" for="cat">Danh mục sự cố <span class="text-danger">*</span></label>
-          <select id="cat" name="category" class="form-select" required>
+          <label class="form-label" for="cat">Danh mục sự cố <span class="text-danger" aria-hidden="true">*</span></label>
+          <select id="cat" name="category" class="form-select" required aria-required="true">
             <option value="">Chọn danh mục</option>
             {% for c in CATEGORIES %}<option {{ 'selected' if f.get('category') == c }}>{{ c }}</option>{% endfor %}
           </select>
         </div>
         <div class="col-md-6 mb-3">
-          <label class="form-label">Phòng ban</label>
-          <input class="form-control" value="{{ me.department }}" disabled>
+          <label class="form-label" for="dept">Phòng ban</label>
+          <input id="dept" class="form-control" value="{{ me.department }}" disabled>
         </div>
       </div>
+
+      {# Không chọn sẵn mức nào: buộc nhân viên đọc tiêu chí P1–P4 trước khi chọn (giải pháp Vấn đề 1) #}
+      <fieldset class="prio-set mb-3" id="prioSet" aria-describedby="prioErr">
+        <legend class="form-label">Mức ưu tiên <span class="text-danger" aria-hidden="true">*</span>
+          <span class="text-secondary fw-normal">– đọc tiêu chí rồi chọn mức phù hợp nhất</span></legend>
+        <div class="prio-grid">
+          {% for p, v in PRIO.items() %}
+          <label class="guide">
+            <input type="radio" class="visually-hidden" name="priority" value="{{ p }}" required {{ 'checked' if sel_p == p }}>
+            <span class="tbadge {{ p }} align-self-start">{{ p }}</span>
+            <div><b>{{ v[0] }}</b><p>{{ v[1] }}</p><small><i class="bi bi-clock" aria-hidden="true"></i> {{ v[2] }}</small></div>
+          </label>
+          {% endfor %}
+        </div>
+        <div id="prioErr" class="field-error" role="alert" hidden><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Bạn chưa chọn mức ưu tiên – hãy bấm vào một mức ở trên.</div>
+        <div class="form-text mt-2">Nếu chọn chưa đúng, Quản lý IT sẽ điều chỉnh và ghi lại trong lịch sử phiếu.</div>
+      </fieldset>
+
       <div class="mb-3">
-        <label class="form-label">Mức ưu tiên <span class="text-danger">*</span> <span class="text-secondary fw-normal">(bấm chọn ở bảng gợi ý bên cạnh)</span></label>
-        {# Không chọn sẵn mức nào: buộc nhân viên đọc tiêu chí P1–P4 trước khi chọn (giải pháp Vấn đề 1) #}
-        <input type="hidden" name="priority" id="prio" value="{{ f.get('priority','') }}">
-        <div id="prioShow"></div>
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="desc">Mô tả lỗi <span class="text-danger">*</span></label>
-        <textarea id="desc" name="description" rows="5" class="form-control" required placeholder="Lỗi xảy ra khi nào, hiện báo gì, đã thử cách nào?">{{ f.get('description','') }}</textarea>
+        <label class="form-label" for="desc">Mô tả lỗi <span class="text-danger" aria-hidden="true">*</span></label>
+        <textarea id="desc" name="description" rows="5" class="form-control" required aria-required="true" placeholder="Lỗi xảy ra khi nào, hiện báo gì, đã thử cách nào?">{{ f.get('description','') }}</textarea>
       </div>
       <div class="mb-4">
-        <label class="form-label" for="att"><i class="bi bi-paperclip"></i> Đính kèm ảnh chụp lỗi / tài liệu <span class="text-secondary fw-normal">(tùy chọn, tối đa 5 MB)</span></label>
-        <input id="att" name="attachments" type="file" class="form-control" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.csv,.doc,.docx,.xlsx">
-        <div class="form-text">Hỗ trợ ảnh (PNG, JPG, WEBP), PDF, TXT, LOG, Word, Excel.</div>
+        <span class="form-label d-block" id="attLbl">Đính kèm ảnh chụp lỗi / tài liệu <span class="text-secondary fw-normal">(tùy chọn, tối đa 5 MB)</span></span>
+        <label class="drop" for="att">
+          <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+          <b>Kéo thả tệp vào đây</b> hoặc bấm để chọn
+          <div class="form-text">Ảnh (PNG, JPG, WEBP), PDF, TXT, LOG, Word, Excel</div>
+          <input id="att" name="attachments" type="file" class="visually-hidden" multiple aria-labelledby="attLbl"
+                 accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.csv,.doc,.docx,.xlsx">
+        </label>
+        <div class="drop-list" aria-live="polite"></div>
       </div>
-      <button class="btn btn-primary px-4"><i class="bi bi-send"></i> Gửi phiếu</button>
-      <a class="btn btn-link text-secondary" href="{{ url_for('tickets.list_tickets') }}">Hủy</a>
+      <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-primary px-4"><i class="bi bi-send" aria-hidden="true"></i> Gửi phiếu</button>
+        <a class="btn btn-link text-secondary" href="{{ url_for('tickets.list_tickets') }}">Hủy</a>
+      </div>
     </form>
   </div>
 
-  <div class="col-xl-5">
-    <div class="panel" id="guidePanel">
-      <h5><i class="bi bi-speedometer2 text-primary"></i> Chọn mức ưu tiên phù hợp</h5>
-      {% for p, v in PRIO.items() %}
-      <div class="guide" data-p="{{ p }}" tabindex="0" role="button">
-        <span class="tbadge {{ p }} align-self-start">{{ p }}</span>
-        <div><b>{{ v[0] }}</b><p>{{ v[1] }}</p><small><i class="bi bi-clock"></i> {{ v[2] }}</small></div>
-      </div>
-      {% endfor %}
-      <div class="text-secondary small">Nếu chọn chưa đúng, Quản lý IT sẽ điều chỉnh và ghi lại trong lịch sử phiếu.</div>
+  <div class="col-xl-4">
+    <div class="panel">
+      <h5><i class="bi bi-lightbulb text-warning" aria-hidden="true"></i> Mẹo để được xử lý nhanh</h5>
+      <ul class="small text-secondary ps-3 mb-3">
+        <li class="mb-1">Ghi rõ <b>thiết bị</b> (tên máy, máy in, vị trí) và <b>thông báo lỗi</b> trên màn hình.</li>
+        <li class="mb-1">Chụp màn hình bằng <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> rồi kéo thả vào ô đính kèm.</li>
+        <li>Cả phòng ban không làm việc được → chọn <b>P1</b>.</li>
+      </ul>
+      <a class="btn btn-sm btn-outline-primary" href="{{ url_for('kb.index') }}"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Xem Kho kiến thức</a>
     </div>
   </div>
 </div>
 {% endblock %}
 {% block scripts %}<script>
-const cards=[...document.querySelectorAll('.guide')],h=document.getElementById('prio'),show=document.getElementById('prioShow');
-const names={{ PRIO|tojson }};
-const EMPTY='<span class="text-secondary small">Chưa chọn – hãy đọc tiêu chí và bấm vào một mức ở bảng gợi ý.</span>';
-function pick(p){h.value=p;cards.forEach(c=>c.classList.toggle('sel',c.dataset.p===p));
- show.innerHTML=p?`<span class="tbadge ${p}">${p} · ${names[p][0]}</span>`:EMPTY}
-cards.forEach(c=>{c.onclick=()=>pick(c.dataset.p);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(c.dataset.p)}}});
-pick(h.value);
-document.getElementById('newForm').addEventListener('submit',e=>{
- if(!h.value){e.preventDefault();show.innerHTML='<span class="text-danger fw-semibold small">Bạn chưa chọn mức ưu tiên. Hãy bấm vào một mức ở bảng gợi ý.</span>';
-  const g=document.getElementById('guidePanel');g.classList.add('need');g.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>g.classList.remove('need'),1600)}});
+(function () {
+  var form = document.getElementById('newForm'), set = document.getElementById('prioSet'), err = document.getElementById('prioErr');
+  /* Kiểm tra trước khi gửi: báo lỗi ngay dưới trường bị thiếu */
+  form.addEventListener('submit', function (e) {
+    var bad = null;
+    ['title', 'cat', 'desc'].forEach(function (id) {
+      var el = document.getElementById(id), ok = !!el.value.trim();
+      el.classList.toggle('is-invalid', !ok); el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      if (!ok && !bad) bad = el;
+    });
+    var picked = form.querySelector('input[name=priority]:checked');
+    err.hidden = !!picked; set.classList.toggle('need', !picked);
+    if (!picked && !bad) bad = form.querySelector('input[name=priority]');
+    if (bad) { e.preventDefault(); bad.focus(); bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+  form.addEventListener('change', function (e) {
+    if (e.target.name === 'priority') { err.hidden = true; set.classList.remove('need'); }
+    if (e.target.classList.contains('is-invalid') && e.target.value.trim()) { e.target.classList.remove('is-invalid'); e.target.setAttribute('aria-invalid', 'false'); }
+  });
+
+  /* Gợi ý bài viết Kho kiến thức theo tiêu đề đang gõ */
+  var title = document.getElementById('title'), box = document.getElementById('kbBox'), timer = null, last = '';
+  var api = {{ url_for('kb.suggest')|tojson }};
+  function show(items) {
+    box.innerHTML = '';
+    if (!items.length) return;
+    var wrap = document.createElement('div'); wrap.className = 'kb-suggest';
+    wrap.innerHTML = '<h6><i class="bi bi-lightbulb" aria-hidden="true"></i> Có thể bài viết này giúp bạn tự xử lý ngay:</h6>';
+    items.forEach(function (a) {
+      var link = document.createElement('a'); link.href = a.url; link.target = '_blank'; link.rel = 'noopener';
+      link.innerHTML = '<i class="bi bi-journal-text" aria-hidden="true"></i><div><b></b><span></span></div>';
+      link.querySelector('b').textContent = a.title; link.querySelector('span').textContent = a.summary;
+      wrap.appendChild(link);
+    });
+    box.appendChild(wrap);
+  }
+  title.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      var q = title.value.trim();
+      if (q === last) return; last = q;
+      if (q.length < 4) { show([]); return; }
+      fetch(api + '?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : []; }).then(show).catch(function () { show([]); });
+    }, 350);
+  });
+})();
 </script>{% endblock %}

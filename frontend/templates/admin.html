@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_m.html" import tool with context %}
 {% block title %}Quản trị hệ thống{% endblock %}
 {% block content %}
 <div class="page-h">
   <div>
-    <h3 class="mb-1">Quản trị hệ thống</h3>
+    <h3 class="h-tool">{{ tool('gears') }}Quản trị hệ thống</h3>
     <p>Quản lý tài khoản người dùng, phân quyền, phòng ban và danh mục sự cố.</p>
   </div>
   {% if tab == 'users' %}
@@ -14,13 +14,13 @@
 </div>
 
 <div class="qtabs mb-4">
-  <a class="qtab {{ 'on' if tab == 'users' }}" href="{{ url_for('admin.index', tab='users') }}">
+  <a class="qtab" href="{{ url_for('admin.index', tab='users') }}"{% if tab == 'users' %} aria-current="page"{% endif %}>
     <i class="bi bi-people"></i> Tài khoản <span class="cnt">{{ users|length }}</span>
   </a>
-  <a class="qtab {{ 'on' if tab == 'departments' }}" href="{{ url_for('admin.index', tab='departments') }}">
+  <a class="qtab" href="{{ url_for('admin.index', tab='departments') }}"{% if tab == 'departments' %} aria-current="page"{% endif %}>
     <i class="bi bi-building"></i> Phòng ban <span class="cnt">{{ departments|length }}</span>
   </a>
-  <a class="qtab {{ 'on' if tab == 'categories' }}" href="{{ url_for('admin.index', tab='categories') }}">
+  <a class="qtab" href="{{ url_for('admin.index', tab='categories') }}"{% if tab == 'categories' %} aria-current="page"{% endif %}>
     <i class="bi bi-tags"></i> Danh mục sự cố <span class="cnt">{{ categories|length }}</span>
   </a>
 </div>
@@ -29,7 +29,7 @@
 <div class="panel p-0" style="overflow-x:auto">
   <table class="tbl">
     <thead>
-      <tr><th>Tài khoản</th><th>Họ tên & Email</th><th>Vai trò</th><th>Phòng ban</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr>
+      <tr><th scope="col">Tài khoản</th><th scope="col">Họ tên & Email</th><th scope="col">Vai trò</th><th scope="col">Phòng ban</th><th scope="col">Trạng thái</th><th class="text-end">Thao tác</th></tr>
     </thead>
     <tbody>
       {% for u in users %}
@@ -42,23 +42,23 @@
         <td><span class="rbadge role-{{ u.role }}">{{ ROLE_NAME[u.role] }}</span></td>
         <td>{{ u.department }}</td>
         <td>
-          {% if u.is_active %}<span class="badge text-bg-success">Hoạt động</span>
-          {% else %}<span class="badge text-bg-secondary">Đã khóa</span>{% endif %}
+          {% if u.is_active %}<span class="chip chip-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> Hoạt động</span>
+          {% else %}<span class="chip chip-muted"><i class="bi bi-lock" aria-hidden="true"></i> Đã khóa</span>{% endif %}
         </td>
         <td class="text-end text-nowrap">
           <button class="btn btn-sm btn-outline-secondary"
                   onclick='openEdit({{ u.id }}, {{ u.username|tojson }}, {{ u.full_name|tojson }}, {{ (u.email or "")|tojson }}, {{ u.role|tojson }}, {{ u.department|tojson }})'
-                  title="Chỉnh sửa"><i class="bi bi-pencil"></i></button>
+                  title="Chỉnh sửa" aria-label="Chỉnh sửa tài khoản {{ u.username }}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
           <button class="btn btn-sm btn-outline-primary"
                   onclick='openReset({{ u.id }}, {{ u.username|tojson }})'
-                  title="Đặt lại mật khẩu"><i class="bi bi-key"></i></button>
+                  title="Đặt lại mật khẩu" aria-label="Đặt lại mật khẩu cho {{ u.username }}"><i class="bi bi-key" aria-hidden="true"></i></button>
           {% if u.id != me.id %}
           <form method="post" action="{{ url_for('admin.toggle_user', uid=u.id) }}" class="d-inline"
                 data-confirm="{{ ('Khóa tài khoản ' ~ u.username ~ '? Người này sẽ không đăng nhập được nữa.') if u.is_active else ('Mở khóa tài khoản ' ~ u.username ~ '?') }}"
                 data-confirm-ok="{{ 'Khóa tài khoản' if u.is_active else 'Mở khóa' }}" data-confirm-danger="{{ '1' if u.is_active else '' }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-sm {{ 'btn-outline-danger' if u.is_active else 'btn-outline-success' }}"
-                    title="{{ 'Khóa tài khoản' if u.is_active else 'Mở khóa tài khoản' }}">
+                    title="{{ 'Khóa tài khoản' if u.is_active else 'Mở khóa tài khoản' }}" aria-label="{{ 'Khóa' if u.is_active else 'Mở khóa' }} tài khoản {{ u.username }}">
               <i class="bi {{ 'bi-lock' if u.is_active else 'bi-unlock' }}"></i>
             </button>
           </form>
@@ -75,7 +75,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" method="post" action="{{ url_for('admin.create_user') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="modal-header"><h5 class="modal-title">Tạo tài khoản mới</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header"><h5 class="modal-title">Tạo tài khoản mới</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
       <div class="modal-body">
         <div class="row g-3">
           <div class="col-md-6"><label class="form-label">Tên đăng nhập *</label><input name="username" class="form-control" required></div>
@@ -106,7 +106,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" id="editUserForm" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="modal-header"><h5 class="modal-title">Chỉnh sửa tài khoản <span id="editUname" class="text-primary"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header"><h5 class="modal-title">Chỉnh sửa tài khoản <span id="editUname" class="text-primary"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
       <div class="modal-body">
         <div class="row g-3">
           <div class="col-12"><label class="form-label">Họ và tên *</label><input id="eFull" name="full_name" class="form-control" required></div>
@@ -135,7 +135,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" id="resetPwForm" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="modal-header"><h5 class="modal-title">Đặt lại mật khẩu · <span id="resetUname" class="text-primary"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header"><h5 class="modal-title">Đặt lại mật khẩu · <span id="resetUname" class="text-primary"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
       <div class="modal-body">
         <label class="form-label">Mật khẩu mới *</label>
         <input name="new_password" type="password" class="form-control" minlength="6" required placeholder="Tối thiểu 6 ký tự">
@@ -158,12 +158,12 @@
   <div class="col-lg-7">
     <div class="panel p-0">
       <table class="tbl">
-        <thead><tr><th>Tên phòng ban</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">Tên phòng ban</th><th scope="col">Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
         <tbody>
           {% for d in departments %}
           <tr>
             <td><strong>{{ d.name }}</strong></td>
-            <td>{% if d.is_active %}<span class="badge text-bg-success">Đang dùng</span>{% else %}<span class="badge text-bg-secondary">Đã ẩn</span>{% endif %}</td>
+            <td>{% if d.is_active %}<span class="chip chip-ok">Đang dùng</span>{% else %}<span class="chip chip-muted">Đã ẩn</span>{% endif %}</td>
             <td class="text-end">
               <form method="post" action="{{ url_for('admin.toggle_department', did=d.id) }}" class="d-inline"
                     data-confirm="{{ ('Ẩn phòng ban «' ~ d.name ~ '»? Phòng ban sẽ không còn xuất hiện trong các danh sách chọn.') if d.is_active else ('Kích hoạt lại phòng ban «' ~ d.name ~ '»?') }}"
@@ -193,12 +193,12 @@
   <div class="col-lg-7">
     <div class="panel p-0">
       <table class="tbl">
-        <thead><tr><th>Tên danh mục</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+        <thead><tr><th scope="col">Tên danh mục</th><th scope="col">Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
         <tbody>
           {% for c in categories %}
           <tr>
             <td><strong>{{ c.name }}</strong></td>
-            <td>{% if c.is_active %}<span class="badge text-bg-success">Đang dùng</span>{% else %}<span class="badge text-bg-secondary">Đã ẩn</span>{% endif %}</td>
+            <td>{% if c.is_active %}<span class="chip chip-ok">Đang dùng</span>{% else %}<span class="chip chip-muted">Đã ẩn</span>{% endif %}</td>
             <td class="text-end">
               <form method="post" action="{{ url_for('admin.toggle_category', cid=c.id) }}" class="d-inline"
                     data-confirm="{{ ('Ẩn danh mục «' ~ c.name ~ '»? Nhân viên sẽ không chọn được danh mục này khi tạo phiếu.') if c.is_active else ('Kích hoạt lại danh mục «' ~ c.name ~ '»?') }}"

@@ -1,2 +1,43 @@
-{% macro prio(p) %}<span class="tbadge {{ p }}">{{ p }} · {{ PRIO[p][0] }}</span>{% endmacro %}
-{% macro status(s) %}<span class="tbadge S{{ STATUSES.index(s) }}">{{ s }}</span>{% endmacro %}
+{# Nhãn ưu tiên: viên thuốc, P1/P2 tô đặc. Nhãn trạng thái: góc vuông, viền + biểu tượng – hai loại khác hẳn nhau #}
+{% macro prio(p) %}<span class="tbadge {{ p }}">{% if p == 'P1' %}<i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>{% elif p == 'P2' %}<i class="bi bi-arrow-up-circle-fill" aria-hidden="true"></i>{% endif %}{{ p }} · {{ PRIO[p][0] }}</span>{% endmacro %}
+{% macro status(s) %}{% set i = STATUSES.index(s) %}<span class="sbadge S{{ i }}"><i class="bi {{ ['bi-circle', 'bi-gear-fill gear-run', 'bi-check2-circle', 'bi-archive'][i] }}" aria-hidden="true"></i>{{ s }}</span>{% endmacro %}
+
+{# Nhãn SLA: phiếu còn mở được ui.js cập nhật trực tiếp (data-due / data-start) #}
+{% macro sla_pill(t, sl) %}<span class="sla {{ sl.css }}" title="Hạn SLA: {{ t.sla_due_at|dt }}"{% if t.status in ('Mới tạo', 'Đang xử lý') and t.sla_due_at %} data-due="{{ t.sla_due_at|iso }}" data-start="{{ t.created_at|iso }}"{% endif %}><i class="bi bi-clock" aria-hidden="true"></i> <span class="t">{{ sl.label }}</span></span>{% endmacro %}
+
+{# Thời gian tương đối, rê chuột/đọc màn hình vẫn có ngày giờ đầy đủ #}
+{% macro when(dt) %}<time class="when-ago" datetime="{{ dt|iso }}" title="{{ dt|dt }}">{{ dt|ago }}</time>{% endmacro %}
+
+{# Hình minh họa cho trạng thái trống (SVG vẽ tay, tông màu thương hiệu) #}
+{% macro empty_art(kind='inbox') %}
+<svg class="empty-art" viewBox="0 0 160 110" aria-hidden="true">
+  <ellipse cx="80" cy="98" rx="58" ry="7" fill="#E2E8F0"/>
+  {% if kind == 'bell' %}
+  <path d="M80 18c-16 0-26 12-26 28v18l-8 12h68l-8-12V46c0-16-10-28-26-28z" fill="#EEF2FF" stroke="#4F46E5" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M71 80a9 9 0 0 0 18 0" fill="none" stroke="#4F46E5" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="80" cy="14" r="4" fill="#4F46E5"/>
+  <path d="M112 30l8-6M116 44h9M42 30l-8-6M38 44h-9" stroke="#818CF8" stroke-width="3" stroke-linecap="round"/>
+  {% elif kind == 'done' %}
+  <circle cx="80" cy="52" r="34" fill="#F0FDF4" stroke="#15803D" stroke-width="3"/>
+  <path d="M64 53l11 11 21-23" fill="none" stroke="#15803D" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M122 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM34 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F59E0B"/>
+  {% elif kind == 'book' %}
+  <path d="M30 28c16-6 34-6 50 4v58c-16-10-34-10-50-4z" fill="#EEF2FF" stroke="#4F46E5" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M130 28c-16-6-34-6-50 4v58c16-10 34-10 50-4z" fill="#fff" stroke="#4F46E5" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M92 46h26M92 56h22M92 66h18M42 46h26M42 56h22" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+  {% else %}
+  <path d="M34 54l14-30h64l14 30v34H34z" fill="#fff" stroke="#4F46E5" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M34 54h28l6 10h24l6-10h28" fill="#EEF2FF" stroke="#4F46E5" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M66 38h28M70 30h20" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M128 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#818CF8"/>
+  {% endif %}
+</svg>
+{% endmacro %}
+
+{# Biểu tượng đồ nghề động cạnh tiêu đề trang – chỉ để trang trí #}
+{% macro tool(kind) %}<span class="ptool" aria-hidden="true">{% if kind == 'gears' %}<span class="dz dz-gears"><i class="bi bi-gear-fill g1"></i><i class="bi bi-gear-fill g2"></i></span>
+{%- elif kind == 'hammer' %}<span class="dz dz-hammer"><i class="bi bi-bug-fill bug"></i><i class="bi bi-hammer ham"></i><span class="spark"></span></span>
+{%- elif kind == 'wrench' %}<span class="dz dz-wrench"><i class="bi bi-nut-fill nut"></i><i class="bi bi-wrench-adjustable wr"></i></span>
+{%- elif kind == 'screw' %}<span class="dz dz-screw"><i class="bi bi-screwdriver"></i></span>
+{%- elif kind == 'cpu' %}<span class="dz dz-cpu"><i class="bi bi-cpu-fill"></i></span>
+{%- endif %}</span>{% endmacro %}

@@ -12,6 +12,12 @@ copy .env.example .env          # macOS/Linux: cp .env.example .env
 python app.py
 ```
 Mở **http://127.0.0.1:5000**. Lần chạy đầu mất khoảng 10 giây để tạo 9 tài khoản và 16 phiếu mẫu.
+
+**(Tùy chọn) Nạp thêm dữ liệu demo** để Thống kê, Kanban, danh sách phiếu có nhiều số liệu (~170 phiếu trong 90 ngày, thêm 14 tài khoản, 3 phòng ban, 3 danh mục). Chạy **sau** lần chạy đầu ở trên, và tắt web (Ctrl+C) trước khi chạy:
+```powershell
+python scripts/them_du_lieu_demo.py
+```
+Script tự sao lưu CSDL thành `helpdesk.backup.db` (chép đè lại `helpdesk.db` nếu muốn quay về) và chạy lại lần hai sẽ tự bỏ qua. Tài khoản mới `nv5`…`nv16`, `ktv4`, `ktv5` đều có mật khẩu `123456`.
 Yêu cầu: Python 3.9 trở lên. Lúc chạy **không cần internet** (Bootstrap, biểu tượng, Chart.js đã lưu sẵn trong `frontend/static/vendor/`).
 
 ## 2. Tài khoản demo

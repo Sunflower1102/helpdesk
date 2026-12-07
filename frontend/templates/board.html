@@ -1,0 +1,158 @@
+{% extends "base.html" %}{% from "_m.html" import prio, sla_pill, empty_art, tool with context %}
+{% block title %}Bảng Kanban{% endblock %}
+{% block content %}
+{# moves = [[cột đích, thao tác], ...] do board_moves() tính từ allowed_actions – đúng ma trận quyền của máy chủ #}
+<div class="page-h">
+  <div>
+    <h3 class="h-tool">{{ tool('wrench') }}Bảng Kanban</h3>
+    <p class="board-hint"><i class="bi bi-arrows-move" aria-hidden="true"></i> Kéo thẻ sang cột khác để chuyển trạng thái (hoặc dùng nút <i class="bi bi-three-dots-vertical" aria-hidden="true"></i><span class="visually-hidden">Chuyển trạng thái</span>). Cột “Đã đóng” chỉ hiện 7 ngày gần nhất.</p>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('tickets.list_tickets') }}"><i class="bi bi-list-ul" aria-hidden="true"></i> Dạng danh sách</a>
+</div>
+
+<div class="board" id="board">
+  {% for col in cols %}
+  {% set si = loop.index0 %}
+  <section class="col" data-status="{{ col.status }}" aria-labelledby="colh{{ si }}">
+    <div class="col-h">
+      <h2 id="colh{{ si }}">{% if col.status == 'Đang xử lý' %}<i class="bi bi-gear-fill gear-run col-gear" aria-hidden="true"></i>{% else %}<span class="col-dot" style="--c:var(--s{{ si }})" aria-hidden="true"></span>{% endif %}{{ col.status }}</h2>
+      <span class="cnt" aria-label="{{ col['items']|length }} phiếu">{{ col['items']|length }}</span>
+    </div>
+    <div class="col-list">
+      {% for t, moves in col['items'] %}
+      <article class="kcard" style="--bar:var(--{{ t.priority|lower }})" draggable="{{ 'true' if moves else 'false' }}"
+               data-id="{{ t.id }}" data-code="{{ t.ticket_code }}" data-title="{{ t.title }}" data-status="{{ t.status }}"
+               data-moves='{{ moves|tojson }}' data-assignee="{{ t.assignee_id or '' }}">
+        <div class="top">
+          <a class="code" href="{{ url_for('tickets.detail', tid=t.id) }}">{{ t.ticket_code }}</a>
+          {{ prio(t.priority) }}
+          {% if moves %}
+          <div class="dropdown">
+            <button class="menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Chuyển trạng thái phiếu {{ t.ticket_code }}">
+              <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              {% for target, a in moves %}
+              <li><button class="dropdown-item" type="button" data-move="{{ target }}"><i class="bi bi-arrow-right-circle me-2" aria-hidden="true"></i>Chuyển sang “{{ target }}”</button></li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+        </div>
+        <a class="ttl" href="{{ url_for('tickets.detail', tid=t.id) }}">{{ t.title }}</a>
+        <div class="meta">
+          <span class="who">
+            {% if t.assignee_user %}<span class="avatar" aria-hidden="true">{{ t.assignee_user.initials }}</span>{{ t.assignee }}
+            {% else %}<i class="bi bi-person-dash" aria-hidden="true"></i> Chưa giao{% endif %}
+          </span>
+          {% if t.status in ('Mới tạo', 'Đang xử lý') %}{{ sla_pill(t, sla_info(t)) }}{% endif %}
+        </div>
+      </article>
+      {% else %}
+      <div class="empty py-4 small">{% if si == 3 %}Chưa có phiếu đóng trong 7 ngày qua{% else %}Không có phiếu{% endif %}</div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+{# Hộp thoại xác nhận khi kéo thả – gửi tới đúng route /action như trang chi tiết #}
+<div class="modal fade" id="moveModal" tabindex="-1" aria-labelledby="moveTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" id="moveForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="back" value="board">
+      <input type="hidden" name="action" id="mvAction">
+      <div class="modal-header"><h2 class="modal-title h5" id="moveTitle">Chuyển trạng thái</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+      <div class="modal-body">
+        <p class="mb-3"><span class="code" id="mvCode"></span> · <span id="mvTitle"></span></p>
+        <div id="mvAssign" hidden>
+          <label class="form-label" for="mvAsg">Giao cho kỹ thuật viên</label>
+          <select class="form-select" id="mvAsg" name="assignee_id">
+            <option value="">Chọn kỹ thuật viên</option>
+            {% for u in staff %}<option value="{{ u.id }}">{{ u.full_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div id="mvNoteWrap" hidden>
+          <label class="form-label" for="mvNote" id="mvNoteLbl">Ghi chú</label>
+          <textarea class="form-control" id="mvNote" name="note" rows="3"></textarea>
+        </div>
+        <p class="text-secondary small mb-0" id="mvHelp"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+        <button class="btn btn-primary" id="mvOk">Xác nhận</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+(function () {
+  var actionUrl = {{ url_for('tickets.action', tid=0)|tojson }}.replace(/0\/action$/, '');
+  var modalEl = document.getElementById('moveModal'), form = document.getElementById('moveForm');
+  var TXT = {
+    take:    { title: 'Nhận việc', ok: 'Nhận phiếu này', help: 'Bạn sẽ trở thành người xử lý và phiếu chuyển sang Đang xử lý.' },
+    assign:  { title: 'Phân công kỹ thuật viên', ok: 'Phân công', help: 'Phiếu chuyển sang Đang xử lý và kỹ thuật viên nhận được thông báo.', assign: true },
+    resolve: { title: 'Hoàn tất xử lý', ok: 'Hoàn tất xử lý', help: 'Người tạo phiếu sẽ được mời xác nhận và đánh giá.', note: 'Ghi chú khắc phục (bắt buộc)', required: true },
+    close:   { title: 'Đóng phiếu', ok: 'Đóng phiếu', help: 'Xác nhận kết quả thay người tạo phiếu – không tính điểm hài lòng.', note: 'Ghi chú (không bắt buộc)' },
+    reopen:  { title: 'Yêu cầu xử lý lại', ok: 'Chuyển về Đang xử lý', help: 'Kỹ thuật viên và Quản lý IT sẽ nhận được thông báo.', note: 'Lý do cần xử lý lại (bắt buộc)', required: true }
+  };
+  function moves(card) { try { return JSON.parse(card.dataset.moves || '[]'); } catch (e) { return []; } }
+  function actFor(card, target) { var m = moves(card).filter(function (x) { return x[0] === target; })[0]; return m ? m[1] : null; }
+
+  function openMove(card, target) {
+    var act = actFor(card, target); if (!act) return;
+    var cfg = TXT[act];
+    form.action = actionUrl + card.dataset.id + '/action';
+    document.getElementById('mvAction').value = act;
+    document.getElementById('moveTitle').textContent = cfg.title + ' → ' + target;
+    document.getElementById('mvCode').textContent = card.dataset.code;
+    document.getElementById('mvTitle').textContent = card.dataset.title;
+    document.getElementById('mvHelp').textContent = cfg.help;
+    document.getElementById('mvOk').textContent = cfg.ok;
+    var asg = document.getElementById('mvAsg');
+    document.getElementById('mvAssign').hidden = !cfg.assign; asg.required = !!cfg.assign; asg.value = card.dataset.assignee || '';
+    var note = document.getElementById('mvNote');
+    document.getElementById('mvNoteWrap').hidden = !cfg.note; note.value = ''; note.required = !!cfg.required;
+    if (cfg.note) document.getElementById('mvNoteLbl').textContent = cfg.note;
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  }
+  modalEl.addEventListener('shown.bs.modal', function () {
+    var f = modalEl.querySelector('select:not([hidden]):required, textarea:required') || document.getElementById('mvOk');
+    if (f.offsetParent) f.focus(); else document.getElementById('mvOk').focus();
+  });
+
+  /* Nút menu trên thẻ – cách dùng bằng bàn phím */
+  document.querySelectorAll('[data-move]').forEach(function (b) {
+    b.addEventListener('click', function () { openMove(b.closest('.kcard'), b.dataset.move); });
+  });
+
+  /* Kéo thả */
+  var dragging = null, cols = Array.prototype.slice.call(document.querySelectorAll('.col'));
+  document.querySelectorAll('.kcard[draggable=true]').forEach(function (card) {
+    card.addEventListener('dragstart', function (e) {
+      dragging = card; card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', card.dataset.id);
+      cols.forEach(function (c) {
+        var ok = !!actFor(card, c.dataset.status);
+        c.classList.toggle('can-drop', ok); c.classList.toggle('no-drop', !ok && c.dataset.status !== card.dataset.status);
+      });
+    });
+    card.addEventListener('dragend', function () {
+      card.classList.remove('dragging'); dragging = null;
+      cols.forEach(function (c) { c.classList.remove('can-drop', 'no-drop', 'over'); });
+    });
+  });
+  cols.forEach(function (col) {
+    col.addEventListener('dragover', function (e) {
+      if (dragging && actFor(dragging, col.dataset.status)) { e.preventDefault(); col.classList.add('over'); }
+    });
+    col.addEventListener('dragleave', function (e) { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+    col.addEventListener('drop', function (e) {
+      e.preventDefault(); col.classList.remove('over');
+      if (dragging) openMove(dragging, col.dataset.status);
+    });
+  });
+})();
+</script>{% endblock %}

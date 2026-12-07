@@ -149,8 +149,11 @@ login("nv2")
 n0 = q(lambda: Ticket.query.count())
 r = post("/tickets/new", {"title": "a", "category": "Mạng & Kết nối", "description": "b"})
 r2 = c.get("/tickets/new")
+# Form mới dùng 4 nút radio name="priority": phải có đủ 4 mức và KHÔNG mức nào được chọn sẵn
+prio_radios = re.findall(r'<input[^>]*name="priority"[^>]*>', H(r2))
 check("TC17", "Gửi phiếu không chọn mức ưu tiên", "Vui lòng nhập đủ" in H(r)
-      and q(lambda: Ticket.query.count()) == n0 and 'id="prio" value=""' in H(r2))
+      and q(lambda: Ticket.query.count()) == n0
+      and len(prio_radios) == 4 and not any("checked" in x for x in prio_radios))
 
 login("quanly")
 r = post("/tickets/10/action", {"action": "assign", "assignee_id": "abc"})
@@ -238,6 +241,48 @@ c.post("/logout")
 if re.search(r'(src|href)="https?://', H(c.get("/login"))):
     ext.append("/login")
 check("OFF", "Không trang nào tải tài nguyên từ internet", not ext, ", ".join(ext))
+
+# ---------- Tính năng giao diện mới ----------
+import json  # noqa: E402
+
+login("nv1")
+r = c.get("/kb/suggest?q=" + "may in khong in duoc")
+titles = [a["title"] for a in json.loads(H(r))]
+check("KB1", "Gợi ý Kho kiến thức không phân biệt dấu", r.status_code == 200 and titles and "Máy in" in titles[0], titles[:1])
+r = c.get("/kb/suggest?q=ab")
+check("KB2", "Từ khóa quá ngắn không gợi ý", json.loads(H(r)) == [])
+r = c.get("/kb/")
+check("KB3", "Nhân viên xem được Kho kiến thức, không thấy nút thêm bài", r.status_code == 200
+      and "Thêm bài viết" not in H(r) and c.get("/kb/new").status_code == 403)
+check("BRD1", "Nhân viên không vào được bảng Kanban", c.get("/board").status_code == 403)
+r = c.get("/tickets/go?code=máy in")
+check("GO1", "Tìm nhanh bằng từ khóa chuyển sang danh sách phiếu", r.status_code == 302 and "/tickets?q=" in r.headers["Location"])
+
+login("ktv1")
+r = c.get("/board")
+check("BRD2", "Kỹ thuật viên mở được bảng Kanban (4 cột)", r.status_code == 200 and H(r).count('class="col"') == 4)
+with app.test_request_context():
+    from backend.blueprints.tickets import board_moves  # noqa: E402
+    ktv = q(lambda: User.query.filter_by(username="ktv1").first())
+    new_unassigned = q(lambda: Ticket.query.filter_by(status="Mới tạo", assignee_id=None).first())
+    moves = q(lambda: board_moves(db.session.get(User, ktv.id), db.session.get(Ticket, new_unassigned.id))) if new_unassigned else []
+check("BRD3", "Kéo thả chỉ cho phép thao tác hợp lệ (KTV: nhận việc)", moves == [["Đang xử lý", "take"]], moves)
+tid_open = q(lambda: Ticket.query.filter(Ticket.assignee_id == uid("ktv1"), Ticket.status == "Đang xử lý").first().id)
+r = c.post(f"/tickets/{tid_open}/action", data={"action": "resolve", "note": "Đã thay cáp", "back": "board"})
+check("BRD4", "Thao tác từ Kanban quay về bảng và cập nhật trạng thái",
+      r.status_code == 302 and r.headers["Location"].endswith("/board") and T(tid_open).status == "Đã xử lý")
+code = T(tid_open).ticket_code
+r = c.get(f"/tickets/go?code={int(code[3:])}")
+check("GO2", "Tìm nhanh bằng số phiếu mở thẳng trang chi tiết", r.status_code == 302 and r.headers["Location"].endswith(f"/tickets/{tid_open}"))
+r = c.get(f"/tickets/{tid_open}")
+check("UI1", "Trang chi tiết có thanh tiến trình và đồng hồ SLA", 'class="stepper"' in H(r) and 'class="sla-clock' in H(r)
+      and 'aria-current="step"' in H(r))
+
+login("quanly")
+r = c.get("/dashboard")
+check("UI2", "Thống kê có bản đồ nhiệt và thẻ số liệu bấm được", 'class="heat"' in H(r) and 'quick=breached' in H(r))
+r = c.get("/tickets")
+check("UI3", "Liên kết bỏ qua + menu đánh dấu trang hiện tại", 'class="skip-link"' in H(r) and 'aria-current="page"' in H(r))
 
 w = max(len(n) for _, n, _, _ in results)
 for code, name, ok, det in results:

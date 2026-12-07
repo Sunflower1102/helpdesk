@@ -1,5 +1,7 @@
 import os
+import re
 import uuid
+from datetime import timedelta
 from flask import (
     Blueprint,
     abort,
@@ -15,7 +17,7 @@ from flask import (
 from sqlalchemy import and_, case, or_
 from werkzeug.utils import secure_filename
 
-from ..constants import ALLOWED_EXTENSIONS, PRIO
+from ..constants import ALLOWED_EXTENSIONS, PRIO, STATUSES
 from ..extensions import db
 from ..models import Attachment, Category, Department, Ticket, TicketComment, TicketLog, User, fmt_dt, now_dt
 from ..services import calc_sla_due, check_and_escalate_sla, notify_users
@@ -272,8 +274,85 @@ def create_ticket():
             flash(err, "warning")
         extra = f" (kèm {saved} tệp đính kèm)" if saved else ""
         flash(f"Đã gửi phiếu {t.ticket_code}{extra}. Hạn SLA: {fmt_dt(t.sla_due_at)}.", "success")
-        return redirect(url_for("tickets.detail", tid=t.id))
+        # ?new=1 để trang chi tiết phát hiệu ứng "gửi thành công" đúng một lần
+        return redirect(url_for("tickets.detail", tid=t.id, new=1))
     return render_template("ticket_new.html", f={})
+
+
+def _progress_steps(t: Ticket, logs) -> list[dict]:
+    """Các bước của thanh tiến trình: nhãn, thời điểm đạt tới, trạng thái done/current/todo."""
+    started = None
+    for lg in reversed(logs):  # logs đang sắp xếp mới nhất trước
+        if lg.new_value == "Đang xử lý":
+            started = lg.created_at
+            break
+    reached = [t.created_at, started, t.resolved_at, t.closed_at]
+    cur = STATUSES.index(t.status)
+    labels = STATUSES
+    icons = ["bi-inbox", "bi-tools", "bi-check2-circle", "bi-archive"]
+    out = []
+    for i, label in enumerate(labels):
+        state = "done" if i < cur or (i == cur == len(labels) - 1) else ("current" if i == cur else "todo")
+        out.append(dict(label=label, icon=icons[i], at=reached[i] if i <= cur else None, state=state))
+    return out
+
+
+@tickets_bp.route("/tickets/go")
+@login_required()
+def go():
+    """Hộp lệnh Ctrl+K: gõ mã phiếu (IT-0012 hoặc 12) để mở thẳng trang chi tiết."""
+    raw = request.args.get("code", "").strip()[:120]
+    m = re.fullmatch(r"(?:IT-?)?\s*(\d{1,6})", raw, flags=re.IGNORECASE)
+    if not m:  # không phải mã phiếu → tìm theo từ khóa
+        return redirect(url_for("tickets.list_tickets", q=raw) if raw else url_for("tickets.list_tickets"))
+    code = f"IT-{int(m.group(1)):04d}"
+    t = Ticket.query.filter_by(ticket_code=code).first()
+    if t and _can_view(g.user, t):
+        return redirect(url_for("tickets.detail", tid=t.id))
+    flash(f"Không tìm thấy phiếu {code} hoặc bạn không có quyền xem phiếu này.", "warning")
+    return redirect(url_for("tickets.list_tickets", q=code))
+
+
+# Kéo thẻ sang cột nào thì dùng thao tác nào (thứ tự = ưu tiên khi có nhiều lựa chọn)
+BOARD_MOVES = {
+    "Đang xử lý": ("take", "assign", "reopen"),
+    "Đã xử lý": ("resolve",),
+    "Đã đóng": ("close",),
+}
+
+
+def board_moves(user: User, ticket: Ticket) -> list[list[str]]:
+    """Danh sách [cột đích, thao tác] mà người dùng được phép làm với phiếu – lấy từ allowed_actions."""
+    acts = allowed_actions(user, ticket)
+    out = []
+    for target, names in BOARD_MOVES.items():
+        if target == ticket.status:
+            continue
+        act = next((a for a in names if a in acts), None)
+        if act:
+            out.append([target, act])
+    return out
+
+
+@tickets_bp.route("/board")
+@login_required(["it_support", "manager", "admin"])
+def board():
+    """Bảng Kanban: phiếu xếp theo cột trạng thái, kéo-thả để chuyển trạng thái.
+    Việc kéo thả chỉ mở hộp thoại; thao tác thật vẫn gửi tới /action nên dùng chung ma trận quyền."""
+    check_and_escalate_sla()
+    base = _apply_scope(Ticket.query, g.user)
+    recent = now_dt() - timedelta(days=7)
+    cols = []
+    for st in STATUSES:
+        q = base.filter(Ticket.status == st)
+        if st == "Đã đóng":
+            q = q.filter(Ticket.closed_at >= recent).order_by(Ticket.closed_at.desc()).limit(20)
+        else:
+            q = q.order_by(Ticket.priority.asc(), Ticket.created_at.asc())
+        items = q.all()
+        cols.append(dict(status=st, items=[(t, board_moves(g.user, t)) for t in items]))
+    staff = User.query.filter_by(role="it_support", is_active=True).order_by(User.full_name.asc()).all()
+    return render_template("board.html", cols=cols, staff=staff)
 
 
 @tickets_bp.route("/tickets/<int:tid>")
@@ -293,6 +372,7 @@ def detail(tid: int):
     staff = User.query.filter_by(role="it_support", is_active=True).order_by(User.full_name.asc()).all()
     return render_template(
         "ticket_detail.html",
+        steps=_progress_steps(t, logs),
         t=t,
         logs=logs,
         comments=comments,
@@ -413,10 +493,18 @@ def action(tid: int):
 
     act = request.form.get("action")
     note = request.form.get("note", "").strip()
+    from_board = request.form.get("back") == "board"
+
+    def back(**extra):
+        # Thao tác gửi từ bảng Kanban thì quay về bảng, còn lại về trang chi tiết
+        if from_board:
+            return redirect(url_for("tickets.board"))
+        return redirect(url_for("tickets.detail", tid=tid, **extra))
+
     # Kiểm tra quyền theo đúng ma trận mà giao diện đang dùng
     if act not in allowed_actions(u, t):
         flash("Thao tác này không hợp lệ với vai trò hoặc trạng thái hiện tại của phiếu.", "danger")
-        return redirect(url_for("tickets.detail", tid=tid))
+        return back()
     st = t.status
     ts = now_dt()
 
@@ -447,10 +535,10 @@ def action(tid: int):
         assignee = User.query.filter_by(id=aid, role="it_support", is_active=True).first()
         if not assignee:
             flash("Vui lòng chọn kỹ thuật viên cần giao.", "danger")
-            return redirect(url_for("tickets.detail", tid=tid))
+            return back()
         if assignee.id == t.assignee_id:
             flash("Phiếu đang do kỹ thuật viên này xử lý, không có gì thay đổi.", "warning")
-            return redirect(url_for("tickets.detail", tid=tid))
+            return back()
         old_name = t.assignee or "Chưa giao"
         add_log("Phân công", old_name, assignee.full_name, note)
         t.assignee_id = assignee.id
@@ -496,7 +584,7 @@ def action(tid: int):
     elif act == "resolve":
         if not note:
             flash("Cần nhập ghi chú khắc phục trước khi chuyển sang Đã xử lý.", "danger")
-            return redirect(url_for("tickets.detail", tid=tid))
+            return back()
         t.resolution_note = note
         if not t.first_response_at:
             t.first_response_at = ts
@@ -534,7 +622,7 @@ def action(tid: int):
     elif act == "reopen":
         if not note:
             flash("Hãy cho biết lý do cần xử lý lại để kỹ thuật viên nắm rõ.", "danger")
-            return redirect(url_for("tickets.detail", tid=tid))
+            return back()
         t.resolved_at = None
         transition("Đang xử lý", note)
         targets = User.query.filter(User.role.in_(["manager", "admin"]), User.is_active.is_(True)).all()
@@ -553,10 +641,10 @@ def action(tid: int):
         new_prio = request.form.get("priority")
         if new_prio not in PRIO:
             flash("Mức ưu tiên không hợp lệ.", "danger")
-            return redirect(url_for("tickets.detail", tid=tid))
+            return back()
         if new_prio == t.priority:
             flash("Mức ưu tiên không thay đổi.", "warning")
-            return redirect(url_for("tickets.detail", tid=tid))
+            return back()
         add_log("Điều chỉnh mức ưu tiên", t.priority, new_prio, note)
         t.priority = new_prio
         t.sla_due_at = calc_sla_due(t.created_at, new_prio)
@@ -566,4 +654,5 @@ def action(tid: int):
 
     db.session.commit()
     flash(ok, "success")
-    return redirect(url_for("tickets.detail", tid=tid))
+    # ?closed=1 để trang chi tiết bắn pháo giấy đúng một lần khi phiếu được đóng
+    return back(closed=1) if act == "close" else back()

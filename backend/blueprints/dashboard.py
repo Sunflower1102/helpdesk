@@ -121,6 +121,15 @@ def index():
             if u_day in done_map:
                 done_map[u_day] += 1
 
+    # Bản đồ nhiệt: số phiếu tạo theo thứ trong tuần (hàng) × khung giờ làm việc (cột 7h–20h)
+    heat_hours = list(range(7, 21))
+    heat = [[0] * len(heat_hours) for _ in range(7)]
+    for t in all_tickets:
+        if t.created_at:
+            h = min(max(t.created_at.hour, heat_hours[0]), heat_hours[-1])  # ngoài giờ gộp vào cột đầu/cuối
+            heat[t.created_at.weekday()][h - heat_hours[0]] += 1
+    heat_max = max((v for row in heat for v in row), default=0)
+
     urgent = (
         base_q.filter(Ticket.status != "Đã đóng", Ticket.priority.in_(["P1", "P2"]))
         .order_by(Ticket.priority.asc(), Ticket.created_at.asc())
@@ -146,6 +155,10 @@ def index():
         staff_done=[r["done"] for r in load],
         load=load,
         urgent=urgent,
+        heat=heat,
+        heat_hours=heat_hours,
+        heat_max=heat_max,
+        heat_days=["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"],
     )
 
 
