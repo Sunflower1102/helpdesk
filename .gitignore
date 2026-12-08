@@ -33,3 +33,6 @@ uploads/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Tài liệu nội bộ của nhóm, không đưa lên GitHub
+docs/

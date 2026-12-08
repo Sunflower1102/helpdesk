@@ -49,7 +49,6 @@ helpdesk/
 ├── scripts/them_du_lieu_demo.py  # Nạp thêm dữ liệu demo (~170 phiếu, 90 ngày)
 ├── tests/test_tu_dong.py         # Kiểm thử tự động (chạy trên bản sao, không đụng CSDL demo)
 ├── HUONG_DAN.md                  # Hướng dẫn sử dụng theo vai trò & kịch bản demo
-├── docs/                         # Tài liệu phân tích hạn chế & cải tiến CSDL (kèm ERD)
 └── report/                       # Báo cáo chức năng & 15 ảnh chụp màn hình các vai trò
 ```
 
@@ -236,6 +235,4 @@ Chạy 49 mục kiểm tra (TC01–TC30 và 19 kiểm tra bổ sung: dữ liệu
 
 ## 8. Tài liệu tham khảo kèm theo trong dự án
 - [HUONG_DAN.md](HUONG_DAN.md): Hướng dẫn sử dụng theo vai trò, kịch bản demo và xử lý lỗi thường gặp.
-- [docs/works.md](docs/works.md): Phân tích hạn chế & lộ trình nâng cấp 4 giai đoạn.
-- [docs/database_improvements.md](docs/database_improvements.md): Báo cáo cải tiến cơ sở dữ liệu chuẩn 3NF kèm sơ đồ ERD.
 - [report/BAO_CAO_CHUC_NANG.md](report/BAO_CAO_CHUC_NANG.md): Báo cáo chức năng từng vai trò kèm 15 ảnh chụp màn hình thực tế.
