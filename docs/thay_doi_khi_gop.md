@@ -38,7 +38,7 @@ Kiểm thử: `python tests/test_tu_dong.py` → **37/37 đạt** (Windows, Pyth
 
 ## Giao diện & hiệu ứng tương tác
 
-Thêm 2 file riêng, nạp sau `style.css` / Bootstrap (bỏ 2 dòng nạp là trở lại giao diện cũ): `frontend/static/ui.css`, `frontend/static/ui.js`.
+Hiệu ứng giao diện nằm trong `frontend/static/style.css` (phần CSS của `ui.css` cũ đã được gộp vào đây và tệp `ui.css` đã xóa) cùng các tệp JS `frontend/static/ui.js`, `frontend/static/ui-extra.js` (đồng hồ SLA, thu gọn thanh bên, bảng cuộn ngang) và `frontend/static/login-fx.js` (hiệu ứng tên lửa khi đăng nhập).
 
 - Trang xuất hiện mượt (các khối, thẻ số liệu, hàng bảng hiện lần lượt); tiêu đề trang chữ chuyển màu.
 - Thanh bên: mục menu trượt nhẹ khi rê chuột, biểu tượng phóng to, chuông thông báo rung, số thông báo chưa đọc nhấp nháy.
