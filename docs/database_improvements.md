@@ -14,7 +14,7 @@
 | **Đo lường SLA / MTTR / FRT** | Tính gần đúng bằng `updated_at - created_at` (bị lệch khi có bình luận mới) | Tách riêng 3 mốc độc lập: `first_response_at`, `resolved_at`, `closed_at` để tính chính xác **FRT** và **MTTR** |
 | **Ràng buộc toàn vẹn** | SQLite chưa bật `foreign_keys`, chưa có `CheckConstraint`, chưa có `ondelete` | Bật tự động `PRAGMA foreign_keys=ON` & `WAL`; thêm `CheckConstraint` (`role`, `priority`, `status`, `csat_score 1..5`), `UNIQUE` email và `ondelete` (`CASCADE`/`RESTRICT`/`SET NULL`) |
 | **Chỉ mục hiệu năng (Index)** | Chỉ có index đơn từng cột | Bổ sung **5 Composite Indexes** cho các truy vấn lọc, sắp xếp, quét SLA và đếm thông báo |
-| **Quản lý Schema** | Khởi tạo bằng `db.create_all()`, không có lịch sử thay đổi | Quản lý bài bản bằng **Alembic / Flask-Migrate** (`migrations/versions/fb522781c2c7_...py`) |
+| **Quản lý Schema** | Khởi tạo bằng `db.create_all()`, không có lịch sử thay đổi | Quản lý bài bản bằng **Alembic / Flask-Migrate** (`fb522781c2c7` chuẩn hóa 3NF, `a7c3e91d2b40` thêm bảng `kb_articles`) |
 | **Sẵn sàng PostgreSQL** | Chưa có cấu hình Connection Pool | Cấu hình `SQLALCHEMY_ENGINE_OPTIONS` (`pool_pre_ping=True`, `pool_size=10`, `max_overflow=20`, `pool_recycle=1800`) |
 
 ---
@@ -36,6 +36,8 @@ erDiagram
     users ||--o{ ticket_comments : "writes"
     users ||--o{ attachments : "uploads"
     users ||--o{ notifications : "receives"
+    categories ||--o{ kb_articles : "groups"
+    users ||--o{ kb_articles : "writes (author_id)"
 
     departments {
         int id PK
@@ -117,6 +119,19 @@ erDiagram
         bool is_read
         datetime created_at
     }
+    kb_articles {
+        int id PK
+        string title
+        int category_id FK
+        string keywords
+        text body
+        int views
+        int helpful
+        bool is_active
+        int author_id FK
+        datetime created_at
+        datetime updated_at
+    }
 ```
 
 ---
@@ -156,6 +171,7 @@ erDiagram
 
 ### 3.5. Quản lý Migration bằng Alembic (`Flask-Migrate`)
 - Khởi tạo thư mục `migrations/` và bản migration chuẩn đầu tiên (`fb522781c2c7`).
+- Bản migration thứ hai (`a7c3e91d2b40_kho_kien_thuc_kb_articles.py`) thêm bảng `kb_articles` cho **Kho kiến thức** (FK `category_id`, `author_id` với `ON DELETE SET NULL`), nâng tổng số bảng lên **9**. Với CSDL tạo từ phiên bản cũ, khi khởi động ứng dụng tự tạo bảng còn thiếu (`kb_articles`) và nạp bài viết mẫu mà không đụng dữ liệu đang có; cũng có thể chạy `flask --app app db upgrade`.
 - Khi cần thay đổi schema trong tương lai, chỉ cần sửa `backend/models.py` rồi chạy:
   ```powershell
   .\.venv\Scripts\flask.exe --app app db migrate -m "Mo ta thay doi"

@@ -1,6 +1,6 @@
 # IT Helpdesk – Công ty TNHH TM & DV Minh Phát
 
-Hệ thống quản lý yêu cầu hỗ trợ CNTT nội bộ (IT Helpdesk) chuẩn doanh nghiệp, xây dựng bằng **Python Flask** theo kiến trúc tách biệt `backend/` – `frontend/`, sử dụng **SQLAlchemy ORM + Alembic (`Flask-Migrate`)**, bảo vệ **CSRF (`Flask-WTF`)**, đếm ngược & leo thang **SLA tự động**, thông báo đa kênh (**In-app + Email SMTP + Teams/Slack**), đánh giá hài lòng **CSAT** và xuất báo cáo **Excel / PDF / CSV**.
+Hệ thống quản lý yêu cầu hỗ trợ CNTT nội bộ (IT Helpdesk) chuẩn doanh nghiệp, xây dựng bằng **Python Flask** theo kiến trúc tách biệt `backend/` – `frontend/`, sử dụng **SQLAlchemy ORM + Alembic (`Flask-Migrate`)**, bảo vệ **CSRF (`Flask-WTF`)**, đếm ngược & leo thang **SLA tự động**, thông báo đa kênh (**In-app + Email SMTP + Teams/Slack**), đánh giá hài lòng **CSAT**, **Kho kiến thức**, **bảng Kanban** kéo thả và xuất báo cáo **Excel / PDF / CSV**.
 
 > Đồ án nhóm **DOANHNGHIEP03** · Lớp **14DHKHDL02**
 
@@ -13,12 +13,16 @@ Hệ thống quản lý yêu cầu hỗ trợ CNTT nội bộ (IT Helpdesk) chu�
   - **Quản lý IT (`manager`):** Xem toàn bộ phiếu, phân công / đổi kỹ thuật viên, điều chỉnh mức ưu tiên (tự động tính lại hạn SLA), xem thống kê & xuất báo cáo Excel/PDF/CSV.
   - **Kỹ thuật viên IT (`it_support`):** Xem phiếu được giao & phiếu chưa phân công, tự nhận việc, trao đổi công khai hoặc ghi chú nội bộ IT, cập nhật ghi chú khắc phục.
   - **Nhân viên (`employee`):** Tạo phiếu mới kèm ảnh chụp lỗi / tài liệu (tối đa 5 MB), theo dõi tiến độ SLA, bình luận, xác nhận đóng phiếu + đánh giá **CSAT (1–5 sao)** hoặc yêu cầu xử lý lại.
-- **Đếm ngược & Leo thang SLA tự động:** Tính hạn xử lý theo `P1` (2g), `P2` (4g), `P3` (8g), `P4` (24g), hiển thị nhãn trực quan và tự động cảnh báo Quản lý IT khi quá hạn (hệ thống kiểm tra mỗi khi có người mở danh sách phiếu hoặc trang Thống kê). Nếu Quản lý IT đổi mức ưu tiên, hạn SLA được tính lại theo mức mới.
+- **Đếm ngược & Leo thang SLA tự động:** Tính hạn xử lý theo `P1` (2 giờ), `P2` (4 giờ), `P3` (8 giờ), `P4` (24 giờ), hiển thị nhãn ghi đầy đủ chữ (vd: *Còn 6 giờ 20 phút*) tự cập nhật trên trang, đồng hồ đếm ngược ở trang chi tiết và tự động cảnh báo Quản lý IT khi quá hạn (hệ thống kiểm tra mỗi khi có người mở danh sách phiếu hoặc trang Thống kê). Nếu Quản lý IT đổi mức ưu tiên, hạn SLA được tính lại theo mức mới.
 - **Một nguồn quy tắc duy nhất:** ma trận chuyển trạng thái theo vai trò nằm trong hàm `allowed_actions()` (`backend/blueprints/tickets.py`); giao diện dùng hàm này để hiện nút, máy chủ dùng chính hàm này để kiểm tra thao tác.
 - **Kiểm thử tự động:** `tests/test_tu_dong.py` – 49 mục kiểm tra (TC01–TC30 và các kiểm tra bổ sung).
 - **Thông báo đa kênh:** Trung tâm thông báo nội bộ (`/notifications`) kèm chuông đỏ; hỗ trợ gửi **Email SMTP** và webhook **Microsoft Teams / Slack** ở luồng nền.
-- **Thống kê tổng quan (`/dashboard`):** 6 chỉ số KPI (bao gồm **MTTR**, **FRT**, **% đạt SLA**, **CSAT ★**), 6 biểu đồ tương tác (Chart.js tự host, nhấn để lọc phiếu), bộ lọc 7/14/30 ngày và xuất báo cáo **Excel (`.xlsx`)**, **PDF (`.pdf`)**, **CSV (`.csv`)**.
-- **Hoạt động hoàn toàn nội bộ (không phụ thuộc CDN):** Bootstrap 5.3.3, Bootstrap Icons 1.11.3 và Chart.js 4.4.3 đều được tự host trong `frontend/static/vendor/`.
+- **Thống kê tổng quan (`/dashboard`):** 3 thẻ nổi bật (% đạt SLA so với mục tiêu 85%, phiếu quá hạn, phiếu chờ phân công) và 5 thẻ số liệu (gồm **MTTR**, **FRT**, **CSAT**), 6 biểu đồ tương tác (nhấn để lọc phiếu), bản đồ nhiệt giờ phát sinh sự cố, bảng xếp hạng kỹ thuật viên, bộ lọc 7/14/30 ngày và xuất báo cáo **Excel (`.xlsx`)**, **PDF (`.pdf`)**, **CSV (`.csv`)**.
+- **Kho kiến thức (`/kb/`):** bài hướng dẫn tự xử lý sự cố thường gặp; khi nhân viên gõ tiêu đề phiếu, hệ thống gợi ý bài liên quan (không phân biệt dấu). Bộ phận IT thêm / sửa bài.
+- **Bảng Kanban (`/board`):** 4 cột theo trạng thái, kéo thả thẻ để chuyển trạng thái (chỉ các bước hợp lệ với vai trò). Dành cho Quản trị, Quản lý IT, Kỹ thuật viên.
+- **Giao diện:** thanh bên thu gọn được (**Ctrl+B**), menu tài khoản gọn (đổi mật khẩu, đăng xuất), **Tìm nhanh (Ctrl+K)** theo mã phiếu hoặc từ khóa, bảng danh sách có thanh cuộn ngang phía trên và cột mã phiếu cố định, trang đăng nhập có hiệu ứng tên lửa chạy theo tiến độ đăng nhập. Hiệu ứng tự tắt khi máy bật chế độ giảm chuyển động.
+- **Dữ liệu demo phong phú:** `scripts/them_du_lieu_demo.py` nạp thêm khoảng 170 phiếu trong 90 ngày (kèm bình luận, lịch sử, CSAT) để trình bày Thống kê, Kanban.
+- **Hoạt động hoàn toàn nội bộ (không phụ thuộc CDN):** Bootstrap 5.3.3, Bootstrap Icons 1.11.3, Chart.js 4.4.3 và font Be Vietnam Pro đều được tự host trong `frontend/static/vendor/`.
 
 ---
 
@@ -34,18 +38,19 @@ helpdesk/
 │   ├── config.py                 # Đọc cấu hình từ .env (DB, Session, SMTP, Webhook)
 │   ├── constants.py              # Trạng thái, SLA, phân quyền, định dạng file
 │   ├── extensions.py             # SQLAlchemy, Migrate, CSRF, SQLite WAL & FK pragma
-│   ├── models.py                 # 8 bảng ORM chuẩn 3NF + CheckConstraint + Composite Index
+│   ├── models.py                 # 9 bảng ORM chuẩn 3NF + CheckConstraint + Composite Index
 │   ├── seed.py                   # Dữ liệu mẫu (9 tài khoản, 16 phiếu)
-│   ├── blueprints/               # auth.py, tickets.py, dashboard.py, admin.py, notifications.py
-│   └── services/                 # sla.py, notifications.py, reports.py (Excel/PDF)
+│   ├── blueprints/               # auth.py, tickets.py (kèm Kanban, tìm nhanh), dashboard.py, admin.py, notifications.py, kb.py
+│   └── services/                 # sla.py, notifications.py, reports.py (Excel/PDF), kb.py (tìm & gợi ý bài)
 ├── frontend/                     # Toàn bộ giao diện người dùng
 │   ├── templates/                # Giao diện Jinja2 (HTML)
-│   └── static/                   # style.css & thư viện vendor tự host
+│   └── static/                   # style.css, ui.js, ui-extra.js, login-fx.js & thư viện vendor tự host
 ├── migrations/                   # Lịch sử migration cơ sở dữ liệu (Alembic)
+├── scripts/them_du_lieu_demo.py  # Nạp thêm dữ liệu demo (~170 phiếu, 90 ngày)
 ├── tests/test_tu_dong.py         # Kiểm thử tự động (chạy trên bản sao, không đụng CSDL demo)
 ├── HUONG_DAN.md                  # Hướng dẫn sử dụng theo vai trò & kịch bản demo
 ├── docs/                         # Tài liệu phân tích hạn chế & cải tiến CSDL (kèm ERD)
-└── report/                       # Báo cáo chức năng & 13 ảnh chụp màn hình các vai trò
+└── report/                       # Báo cáo chức năng & 15 ảnh chụp màn hình các vai trò
 ```
 
 ---
@@ -128,7 +133,7 @@ SHOW_DEMO_ACCOUNTS=true    # hiện nút điền nhanh tài khoản demo ở tra
 ```powershell
 flask --app app db upgrade
 ```
-*(Lệnh này tạo đủ 8 bảng chuẩn 3NF, khóa ngoại, `CheckConstraint` và 5 Composite Indexes trong `helpdesk.db`.)*  
+*(Lệnh này tạo đủ 9 bảng chuẩn 3NF, khóa ngoại, `CheckConstraint` và 5 Composite Indexes trong `helpdesk.db`.)*  
 Nếu bỏ qua bước này, lần chạy đầu `python app.py` vẫn tự tạo bảng, nạp dữ liệu mẫu và đánh dấu phiên bản migration, nên sau này chạy `flask --app app db upgrade` cũng không lỗi.
 
 ### Bước 7: Chạy website
@@ -144,6 +149,12 @@ Hoặc chạy nhanh không cần kích hoạt môi trường ảo trên Windows:
 Khi chạy lần đầu, hệ thống tự động nạp sẵn **9 tài khoản** (đủ 4 vai trò) và **16 phiếu mẫu** (mất khoảng 10 giây do băm mật khẩu).  
 Phiếu mẫu có mốc thời gian cố định tính từ lúc tạo dữ liệu: **IT-0003, IT-0011** quá hạn SLA, **IT-0005** xử lý trễ hạn, **IT-0016** sắp hết hạn.  
 Mở trình duyệt và truy cập: **http://127.0.0.1:5000**
+
+**(Tùy chọn) Nạp thêm dữ liệu demo** để Thống kê, Kanban có nhiều số liệu. Tắt server rồi chạy:
+```powershell
+python scripts/them_du_lieu_demo.py
+```
+Script tự sao lưu CSDL thành `helpdesk.backup.db`, chạy lại lần hai sẽ tự bỏ qua. Thêm 14 tài khoản (`nv5`…`nv16`, `ktv4`, `ktv5`, mật khẩu `123456`), 3 phòng ban, 3 danh mục và khoảng 170 phiếu.
 
 Để dừng server, nhấn `Ctrl + C`. Để thoát môi trường ảo, gõ `deactivate`.
 
@@ -219,7 +230,7 @@ python app.py
 ```powershell
 python tests/test_tu_dong.py
 ```
-Chạy 37 mục kiểm tra (TC01–TC30 và các kiểm tra bổ sung: dữ liệu mẫu lần chạy đầu, băm mật khẩu, nút demo, trang 404, không tải tài nguyên từ internet). Kịch bản tự sao chép mã nguồn sang thư mục tạm và tạo CSDL mới nên **không làm thay đổi** `helpdesk.db`, `uploads/` hay `.env`. Kết quả mong đợi: `37/37 đạt`.
+Chạy 49 mục kiểm tra (TC01–TC30 và 19 kiểm tra bổ sung: dữ liệu mẫu lần chạy đầu, băm mật khẩu, nút demo, trang 404, không tải tài nguyên từ internet, Kho kiến thức, Kanban, tìm nhanh, giao diện chi tiết phiếu và thống kê). Kịch bản tự sao chép mã nguồn sang thư mục tạm và tạo CSDL mới nên **không làm thay đổi** `helpdesk.db`, `uploads/` hay `.env`. Kết quả mong đợi: `49/49 đạt`.
 
 ---
 
@@ -227,4 +238,4 @@ Chạy 37 mục kiểm tra (TC01–TC30 và các kiểm tra bổ sung: dữ li�
 - [HUONG_DAN.md](HUONG_DAN.md): Hướng dẫn sử dụng theo vai trò, kịch bản demo và xử lý lỗi thường gặp.
 - [docs/works.md](docs/works.md): Phân tích hạn chế & lộ trình nâng cấp 4 giai đoạn.
 - [docs/database_improvements.md](docs/database_improvements.md): Báo cáo cải tiến cơ sở dữ liệu chuẩn 3NF kèm sơ đồ ERD.
-- [report/BAO_CAO_CHUC_NANG.md](report/BAO_CAO_CHUC_NANG.md): Báo cáo chức năng từng vai trò kèm 13 ảnh chụp màn hình thực tế.
+- [report/BAO_CAO_CHUC_NANG.md](report/BAO_CAO_CHUC_NANG.md): Báo cáo chức năng từng vai trò kèm 15 ảnh chụp màn hình thực tế.

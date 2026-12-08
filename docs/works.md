@@ -88,3 +88,35 @@
 | **Giai đoạn 2 – Nghiệp vụ cốt lõi** | Đính kèm file/ảnh, khung bình luận trên phiếu, trang quản trị (Admin Panel), phân trang & lọc nâng cao. |
 | **Giai đoạn 3 – Tự động hóa doanh nghiệp** | Đếm ngược & cảnh báo SLA tự động, thông báo Email/Teams/Slack, đánh giá CSAT, xuất báo cáo Excel/PDF. |
 | **Giai đoạn 4 – Mở rộng & Vận hành** | Tích hợp SSO (AD/Google/Microsoft), Knowledge Base (FAQ), kiểm thử tự động, đóng gói Docker + CI/CD + backup định kỳ. |
+
+---
+
+## Phần IV. Tình trạng thực hiện (cập nhật 12/2026)
+
+> Phần I–III là bản đánh giá ban đầu của prototype một tệp `app.py`. Bảng dưới đây ghi lại những gì phiên bản hiện tại đã làm được và những gì còn để lại.
+
+### Đã thực hiện
+| Hạng mục | Cách làm trong phiên bản hiện tại |
+| :--- | :--- |
+| Tách kiến trúc | Flask app factory + Blueprints (`auth`, `tickets`, `dashboard`, `admin`, `notifications`, `kb`) và tầng `services/` (SLA, thông báo, báo cáo, gợi ý KB) |
+| Cấu hình & bảo mật | `.env` cho `SECRET_KEY`/`DATABASE_URL`/`DEBUG`; CSRF bằng Flask-WTF; cookie `HttpOnly`, `SameSite=Lax`, `Secure` theo biến môi trường; phiên hết hạn sau 8 giờ; nút tài khoản demo bật/tắt qua cấu hình |
+| Cơ sở dữ liệu | SQLAlchemy + Alembic, chuẩn hóa 3NF, khóa ngoại, `CheckConstraint`, 5 chỉ mục ghép, 9 bảng (xem `docs/database_improvements.md`); sẵn sàng đổi sang PostgreSQL qua `DATABASE_URL` |
+| Quản trị | Admin Panel: tài khoản, phòng ban, danh mục; mọi người tự đổi mật khẩu |
+| Đính kèm | Tải ảnh/tệp (giới hạn 5 MB, kiểm tra loại tệp), đổi tên ngẫu nhiên khi lưu vào `uploads/` |
+| Trao đổi trên phiếu | Bình luận hai chiều và ghi chú nội bộ chỉ bộ phận IT thấy |
+| SLA | Hạn xử lý theo mức ưu tiên, đồng hồ đếm ngược trực tiếp, cảnh báo sắp hạn/quá hạn, tự động leo thang |
+| Thông báo | Chuông thông báo trong ứng dụng; gửi Email/Teams/Slack khi có cấu hình |
+| CSAT & Kho kiến thức | Chấm điểm 1–5 khi đóng phiếu; Kho kiến thức và gợi ý bài viết khi nhập tiêu đề phiếu |
+| Báo cáo | Dashboard lọc 7/14/30 ngày, % đạt SLA, MTTR, FRT, bản đồ nhiệt, xếp hạng KTV; xuất Excel/PDF/CSV; bấm biểu đồ để lọc phiếu |
+| Danh sách phiếu | Phân trang, sắp xếp, tab lọc nhanh (đang mở, chưa giao, khẩn, quá hạn SLA…), bảng Kanban kéo thả, tìm nhanh Ctrl+K |
+| Giao diện | Tự host Bootstrap/Icons/Chart.js/font (chạy được không cần Internet); menu tài khoản trên điện thoại; khóa nút khi đang gửi form |
+| Kiểm thử | `tests/test_tu_dong.py` với 49 mục kiểm tra tự động |
+
+### Chưa thực hiện (hướng phát triển)
+- Giới hạn số lần đăng nhập sai / khóa tạm tài khoản (chống brute-force) và chức năng quên mật khẩu.
+- Đăng nhập tập trung SSO (Microsoft Entra ID, Google Workspace, LDAP/AD).
+- Cập nhật thời gian thực (WebSocket/SSE): hiện vẫn cần tải lại trang để thấy phiếu mới.
+- REST API (OpenAPI/Swagger) cho ứng dụng di động hoặc hệ thống khác.
+- Nhân viên sửa/thu hồi phiếu đã tạo.
+- Tính SLA theo giờ hành chính; hàng đợi nền (Celery/APScheduler) thay cho việc kiểm tra leo thang khi có request.
+- Triển khai production: WSGI server (Waitress/Gunicorn), Nginx + HTTPS, Docker, ghi log ra tệp và sao lưu định kỳ.

@@ -31,16 +31,18 @@ Khi `.env` có `SHOW_DEMO_ACCOUNTS=true`, trang đăng nhập có 4 nút điền
 | Kỹ thuật viên IT | `ktv1`, `ktv2`, `ktv3` | `123456` |
 | Nhân viên | `nv1`, `nv2`, `nv3`, `nv4` | `123456` |
 
-Mỗi người có thể tự đổi mật khẩu bằng nút **Đổi mật khẩu** trong khung tài khoản ở thanh bên trái.
+Mỗi người có thể tự đổi mật khẩu: bấm vào **tên mình** ở cuối thanh bên trái → **Đổi mật khẩu** (cũng tại đây có nút **Đăng xuất**).
+
+**Mẹo dùng chung:** **Ctrl+K** mở Tìm nhanh (gõ `12` hoặc `IT-0012` để mở thẳng phiếu, gõ chữ để tìm), phím **/** nhảy tới ô tìm kiếm của trang, **Ctrl+B** thu gọn / mở rộng thanh bên.
 
 ## 3. Sử dụng theo vai trò
 
 ### 3.1. Nhân viên
-1. **Tạo phiếu mới**: nhập tiêu đề, chọn danh mục, mô tả lỗi, có thể đính kèm ảnh chụp lỗi / tài liệu (tối đa 5 MB mỗi lần gửi).
+1. **Tạo phiếu mới**: nhập tiêu đề, chọn danh mục, mô tả lỗi, có thể đính kèm ảnh chụp lỗi / tài liệu (kéo thả được, tối đa 5 MB mỗi lần gửi). Khi gõ tiêu đề, hệ thống gợi ý bài **Kho kiến thức** liên quan để thử tự xử lý trước.
 2. **Chọn mức ưu tiên** bằng cách bấm một thẻ P1–P4 ở bảng gợi ý bên phải. Ô này **không chọn sẵn**; chưa chọn thì không gửi được.
 3. Theo dõi ở **Phiếu của tôi**: trạng thái, người xử lý, nhãn hạn SLA. Có thể **bình luận** để trao đổi với kỹ thuật viên.
 4. Khi phiếu sang *Đã xử lý*:
-   - Chấm **CSAT 1–5 sao** (không bắt buộc), góp ý rồi bấm **Đã ổn, đóng phiếu**; hoặc
+   - Chấm **mức hài lòng 1–5** (không bắt buộc), góp ý rồi bấm **Đã ổn, đóng phiếu**; hoặc
    - Nhập lý do và bấm **Xử lý lại** → phiếu về *Đang xử lý*, kỹ thuật viên và Quản lý IT được thông báo.
 
 ### 3.2. Kỹ thuật viên IT
@@ -48,11 +50,13 @@ Mỗi người có thể tự đổi mật khẩu bằng nút **Đổi mật kh�
 2. Phiếu chưa có người nhận: bấm **Nhận việc này** → *Đang xử lý*.
 3. Trao đổi với nhân viên qua **bình luận**, hoặc tích **Ghi chú nội bộ** (chỉ bộ phận IT thấy); tải thêm ảnh minh chứng nếu cần.
 4. Xử lý xong: nhập **Ghi chú khắc phục** (bắt buộc) → **Hoàn tất xử lý** → *Đã xử lý*, chờ nhân viên xác nhận.
+5. Có thể làm các bước trên ngay trên **Bảng Kanban** bằng cách kéo thẻ phiếu sang cột khác, và thêm / sửa bài **Kho kiến thức**.
 
 ### 3.3. Quản lý IT
 1. Xem **toàn bộ phiếu**; dùng các tab nhanh *Đang mở / Chưa phân công / Khẩn cấp P1–P2 / Quá hạn SLA / Đã đóng* và bộ lọc theo trạng thái, ưu tiên, danh mục, phòng ban, người xử lý.
 2. Trong chi tiết phiếu: **Phân công** (hoặc đổi người xử lý), **Điều chỉnh mức ưu tiên** kèm lý do – hạn SLA được tính lại theo mức mới và ghi vào lịch sử.
-3. **Thống kê**: KPI (tổng phiếu, đang mở, % đạt SLA, % hoàn tất, thời gian xử lý trung bình, CSAT), biểu đồ (bấm vào để lọc phiếu), lọc 7/14/30 ngày, **xuất Excel / PDF / CSV**.
+3. **Thống kê**: thẻ nổi bật (% đạt SLA, phiếu quá hạn, phiếu chờ phân công), thẻ số liệu (tổng phiếu, đang mở, % hoàn tất, MTTR, CSAT), biểu đồ (bấm vào để lọc phiếu), bản đồ nhiệt giờ phát sinh sự cố, bảng xếp hạng kỹ thuật viên, lọc 7/14/30 ngày, **xuất Excel / PDF / CSV**.
+   **Bảng Kanban** (`/board`): xem toàn bộ phiếu theo 4 cột trạng thái, kéo thả để phân công / chuyển trạng thái.
 4. Nhận **thông báo** (chuông trên thanh điều hướng) khi có phiếu mới, phiếu bị yêu cầu xử lý lại và phiếu quá hạn SLA.
 
 ### 3.4. Quản trị hệ thống (mở rộng ngoài đề cương)
@@ -78,7 +82,7 @@ Nút thao tác chỉ hiện khi hợp lệ với vai trò và trạng thái; má
 
 | Nhãn | Ý nghĩa |
 |---|---|
-| Còn … (xanh) | Đang mở, còn hạn |
+| Còn … (xanh), vd *Còn 6 giờ 20 phút* | Đang mở, còn hạn |
 | Còn … (vàng) | Sắp hết hạn (còn dưới 25% thời gian hoặc dưới 1 giờ) |
 | **Quá hạn …** (đỏ) | Chưa xử lý xong mà đã vượt hạn – hệ thống ghi lịch sử và thông báo cho Quản lý IT, kỹ thuật viên |
 | Đạt SLA | Đã xử lý xong trong hạn |
@@ -101,6 +105,7 @@ Nút thao tác chỉ hiện khi hợp lệ với vai trò và trạng thái; má
 1. Tắt server (`Ctrl + C`), xóa `helpdesk.db` (và `helpdesk.db-wal`, `helpdesk.db-shm` nếu có), xóa thư mục `uploads/`.
 2. Chạy lại `python app.py`, chờ khoảng 10 giây → dữ liệu sạch, phiếu tạo mới sẽ là **IT-0017**, hạn SLA của phiếu mẫu tính lại theo giờ hiện tại.
 3. Kiểm tra `.env` có `SHOW_DEMO_ACCOUNTS=true`.
+   (Tùy chọn) Tắt server, chạy `python scripts/them_du_lieu_demo.py` (xem mục 1) để nạp dữ liệu demo cho Thống kê, Kanban. Lưu ý: sau khi nạp, phiếu tạo mới sẽ không còn là IT-0017.
 4. Có thể tắt wifi để chắc chắn giao diện vẫn hiển thị đầy đủ.
 
 ## 7. Lỗi thường gặp
@@ -120,4 +125,4 @@ Nút thao tác chỉ hiện khi hợp lệ với vai trò và trạng thái; má
 ```powershell
 python tests/test_tu_dong.py
 ```
-37 mục kiểm tra, khoảng 20–40 giây, không ảnh hưởng dữ liệu demo. Kết quả mong đợi: `37/37 đạt`.
+49 mục kiểm tra, khoảng 20–40 giây, không ảnh hưởng dữ liệu demo. Kết quả mong đợi: `49/49 đạt`.
