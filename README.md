@@ -15,7 +15,8 @@ Hệ thống quản lý yêu cầu hỗ trợ CNTT nội bộ (IT Helpdesk) chu�
   - **Nhân viên (`employee`):** Tạo phiếu mới kèm ảnh chụp lỗi / tài liệu (tối đa 5 MB), theo dõi tiến độ SLA, bình luận, xác nhận đóng phiếu + đánh giá **CSAT (1–5 sao)** hoặc yêu cầu xử lý lại.
 - **Đếm ngược & Leo thang SLA tự động:** Tính hạn xử lý theo `P1` (2 giờ), `P2` (4 giờ), `P3` (8 giờ), `P4` (24 giờ), hiển thị nhãn ghi đầy đủ chữ (vd: *Còn 6 giờ 20 phút*) tự cập nhật trên trang, đồng hồ đếm ngược ở trang chi tiết và tự động cảnh báo Quản lý IT khi quá hạn (hệ thống kiểm tra mỗi khi có người mở danh sách phiếu hoặc trang Thống kê). Nếu Quản lý IT đổi mức ưu tiên, hạn SLA được tính lại theo mức mới.
 - **Một nguồn quy tắc duy nhất:** ma trận chuyển trạng thái theo vai trò nằm trong hàm `allowed_actions()` (`backend/blueprints/tickets.py`); giao diện dùng hàm này để hiện nút, máy chủ dùng chính hàm này để kiểm tra thao tác.
-- **Kiểm thử tự động:** `tests/test_tu_dong.py` – 49 mục kiểm tra (TC01–TC30 và các kiểm tra bổ sung).
+- **Chống dò mật khẩu:** nhập sai mật khẩu 5 lần liên tiếp thì tài khoản bị **tạm khóa 15 phút** (từ lần sai thứ 3 có cảnh báo số lần còn lại); Quản trị hệ thống thấy trạng thái *Tạm khóa* và gỡ khóa được ngay. Số lần và thời gian khóa đổi được qua `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES` trong `.env`.
+- **Kiểm thử tự động:** `tests/test_tu_dong.py` – 52 mục kiểm tra (TC01–TC30 và các kiểm tra bổ sung).
 - **Thông báo đa kênh:** Trung tâm thông báo nội bộ (`/notifications`) kèm chuông đỏ; hỗ trợ gửi **Email SMTP** và webhook **Microsoft Teams / Slack** ở luồng nền.
 - **Thống kê tổng quan (`/dashboard`):** 3 thẻ nổi bật (% đạt SLA so với mục tiêu 85%, phiếu quá hạn, phiếu chờ phân công) và 5 thẻ số liệu (gồm **MTTR**, **FRT**, **CSAT**), 6 biểu đồ tương tác (nhấn để lọc phiếu), bản đồ nhiệt giờ phát sinh sự cố, bảng xếp hạng kỹ thuật viên, bộ lọc 7/14/30 ngày và xuất báo cáo **Excel (`.xlsx`)**, **PDF (`.pdf`)**, **CSV (`.csv`)**.
 - **Kho kiến thức (`/kb/`):** bài hướng dẫn tự xử lý sự cố thường gặp; khi nhân viên gõ tiêu đề phiếu, hệ thống gợi ý bài liên quan (không phân biệt dấu). Bộ phận IT thêm / sửa bài.
@@ -229,7 +230,7 @@ python app.py
 ```powershell
 python tests/test_tu_dong.py
 ```
-Chạy 49 mục kiểm tra (TC01–TC30 và 19 kiểm tra bổ sung: dữ liệu mẫu lần chạy đầu, băm mật khẩu, nút demo, trang 404, không tải tài nguyên từ internet, Kho kiến thức, Kanban, tìm nhanh, giao diện chi tiết phiếu và thống kê). Kịch bản tự sao chép mã nguồn sang thư mục tạm và tạo CSDL mới nên **không làm thay đổi** `helpdesk.db`, `uploads/` hay `.env`. Kết quả mong đợi: `49/49 đạt`.
+Chạy 52 mục kiểm tra (TC01–TC30 và 22 kiểm tra bổ sung: dữ liệu mẫu lần chạy đầu, băm mật khẩu, nút demo, trang 404, không tải tài nguyên từ internet, Kho kiến thức, Kanban, tìm nhanh, giao diện chi tiết phiếu và thống kê, chống dò mật khẩu). Kịch bản tự sao chép mã nguồn sang thư mục tạm và tạo CSDL mới nên **không làm thay đổi** `helpdesk.db`, `uploads/` hay `.env`. Kết quả mong đợi: `52/52 đạt`.
 
 ---
 

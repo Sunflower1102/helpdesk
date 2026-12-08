@@ -1,4 +1,4 @@
-"""Bộ kiểm thử tự động IT Helpdesk (bản gộp) – TC01–TC30 + kiểm tra L01, dữ liệu mẫu, 404, chạy offline.
+"""Bộ kiểm thử tự động IT Helpdesk (bản gộp) – TC01–TC30 + kiểm tra L01, chống dò mật khẩu, dữ liệu mẫu, 404, chạy offline.
 
 Cách chạy (từ thư mục gốc dự án, đã cài requirements.txt):   python tests/test_tu_dong.py
 Kịch bản tự sao chép mã nguồn sang thư mục tạm và tạo CSDL mới (không đọc .env),
@@ -283,6 +283,44 @@ r = c.get("/dashboard")
 check("UI2", "Thống kê có bản đồ nhiệt và thẻ số liệu bấm được", 'class="heat"' in H(r) and 'quick=breached' in H(r))
 r = c.get("/tickets")
 check("UI3", "Liên kết bỏ qua + menu đánh dấu trang hiện tại", 'class="skip-link"' in H(r) and 'aria-current="page"' in H(r))
+
+# ---------- Chống dò mật khẩu ----------
+c.post("/logout")
+for _ in range(4):
+    r = c.post("/login", data={"username": "nv3", "password": "sai-mat-khau"}, follow_redirects=True)
+warn = "Còn 1 lần thử" in H(r)
+c.post("/login", data={"username": "nv3", "password": "sai-mat-khau"})
+r = login("nv3")                                     # mật khẩu ĐÚNG nhưng đang khóa tạm
+check("SEC1", "Sai mật khẩu 5 lần: cảnh báo trước, khóa tạm 15 phút kể cả khi nhập đúng",
+      warn and "tạm khóa" in H(r) and "Phiếu của tôi" not in H(r)
+      and q(lambda: User.query.filter_by(username="nv3").first().lock_minutes_left()) == 15)
+login("admin", "Admin@123")
+r = c.get("/admin/")
+shown = "Tạm khóa 15 phút" in H(r)
+post(f"/admin/users/{uid('nv3')}/unlock", {})
+r = login("nv3")
+check("SEC2", "Admin thấy trạng thái Tạm khóa và gỡ khóa được, sau đó đăng nhập bình thường",
+      shown and "Phiếu của tôi" in H(r)
+      and q(lambda: User.query.filter_by(username="nv3").first().locked_until) is None)
+
+# CSDL từ phiên bản cũ (chưa có 2 cột chống dò mật khẩu): khởi động lại phải tự thêm cột, giữ dữ liệu
+import sqlite3  # noqa: E402
+with app.app_context():
+    db_file = db.engine.url.database
+    db.engine.dispose()
+con = sqlite3.connect(db_file)
+con.execute("ALTER TABLE users DROP COLUMN locked_until")
+con.execute("ALTER TABLE users DROP COLUMN failed_logins")
+con.commit(); con.close()
+n_t = None
+app = create_app(TestConfig)
+c = app.test_client()
+with app.app_context():
+    cols = {r[1] for r in db.session.execute(db.text("PRAGMA table_info(users)"))}
+    n_t = Ticket.query.count()
+r = login("nv1")
+check("SEC3", "CSDL bản cũ tự được thêm cột khi khởi động, dữ liệu giữ nguyên",
+      {"failed_logins", "locked_until"} <= cols and n_t >= 17 and "Phiếu của tôi" in H(r), n_t)
 
 w = max(len(n) for _, n, _, _ in results)
 for code, name, ok, det in results:

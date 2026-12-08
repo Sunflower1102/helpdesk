@@ -60,7 +60,7 @@ Mỗi người có thể tự đổi mật khẩu: bấm vào **tên mình** ở
 4. Nhận **thông báo** (chuông trên thanh điều hướng) khi có phiếu mới, phiếu bị yêu cầu xử lý lại và phiếu quá hạn SLA.
 
 ### 3.4. Quản trị hệ thống (mở rộng ngoài đề cương)
-Có mọi quyền của Quản lý IT, cộng thêm trang **Quản trị** (`/admin`): tạo / sửa / khóa tài khoản, đặt lại mật khẩu, thêm hoặc ẩn **phòng ban** và **danh mục sự cố** mà không cần sửa mã nguồn.
+Có mọi quyền của Quản lý IT, cộng thêm trang **Quản trị** (`/admin`): tạo / sửa / khóa tài khoản, đặt lại mật khẩu, **gỡ khóa tạm** cho tài khoản nhập sai mật khẩu nhiều lần, thêm hoặc ẩn **phòng ban** và **danh mục sự cố** mà không cần sửa mã nguồn.
 
 ### 3.5. Luồng trạng thái
 
@@ -115,6 +115,7 @@ Nút thao tác chỉ hiện khi hợp lệ với vai trò và trạng thái; má
 | `ModuleNotFoundError: No module named 'flask_sqlalchemy'` (hoặc thư viện khác) | Chưa cài thư viện: kích hoạt môi trường ảo rồi chạy `pip install -r requirements.txt`. |
 | Trang đăng nhập không có nút tài khoản demo | Chưa có file `.env` hoặc `SHOW_DEMO_ACCOUNTS` khác `true`. |
 | Báo "Phiên làm việc hoặc mã bảo mật CSRF đã hết hạn" | Trang mở quá lâu hoặc server vừa khởi động lại: tải lại trang (F5) và đăng nhập lại. |
+| "Tài khoản tạm khóa do nhập sai mật khẩu 5 lần liên tiếp" | Chờ 15 phút, hoặc đăng nhập `admin` → **Quản trị** → bấm nút mở khóa màu vàng ở dòng tài khoản đó (đặt lại mật khẩu cũng gỡ khóa). |
 | "Tệp tải lên vượt quá dung lượng tối đa 5 MB" | Giảm kích thước ảnh hoặc gửi từng tệp. |
 | Phiếu mẫu đang mở đều "Quá hạn" | Dữ liệu tạo đã lâu: làm lại mục 6. |
 | Cổng 5000 đang bị dùng | Tắt cửa sổ lệnh cũ; trên macOS tắt *AirPlay Receiver* hoặc đổi `PORT` trong `.env`. |
@@ -125,4 +126,4 @@ Nút thao tác chỉ hiện khi hợp lệ với vai trò và trạng thái; má
 ```powershell
 python tests/test_tu_dong.py
 ```
-49 mục kiểm tra, khoảng 20–40 giây, không ảnh hưởng dữ liệu demo. Kết quả mong đợi: `49/49 đạt`.
+52 mục kiểm tra, khoảng 20–40 giây, không ảnh hưởng dữ liệu demo. Kết quả mong đợi: `52/52 đạt`.

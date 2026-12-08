@@ -83,8 +83,18 @@ class User(db.Model):
         index=True,
     )
     is_active = db.Column(db.Boolean, default=True, nullable=False)
+    # Chống dò mật khẩu: đếm số lần nhập sai liên tiếp và thời điểm hết khóa tạm
+    failed_logins = db.Column(db.Integer, default=0, nullable=False, server_default="0")
+    locked_until = db.Column(db.DateTime, nullable=True)
 
     department_rel = db.relationship("Department", foreign_keys=[department_id], lazy="joined")
+
+    def lock_minutes_left(self) -> int:
+        """Số phút còn bị khóa tạm (0 nếu không bị khóa)."""
+        if not self.locked_until:
+            return 0
+        secs = (self.locked_until - now_dt()).total_seconds()
+        return max(0, -(-int(secs) // 60))
 
     @property
     def department(self) -> str:

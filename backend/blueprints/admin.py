@@ -110,6 +110,20 @@ def toggle_user(uid: int):
     return redirect(url_for("admin.index", tab="users"))
 
 
+@admin_bp.route("/users/<int:uid>/unlock", methods=["POST"])
+@login_required(["admin"])
+def unlock_user(uid: int):
+    """Gỡ khóa tạm do nhập sai mật khẩu nhiều lần (không đổi mật khẩu)."""
+    u = db.session.get(User, uid)
+    if not u:
+        flash("Không tìm thấy tài khoản.", "danger")
+        return redirect(url_for("admin.index", tab="users"))
+    u.failed_logins, u.locked_until = 0, None
+    db.session.commit()
+    flash(f"Đã gỡ khóa tạm cho tài khoản '{u.username}'.", "success")
+    return redirect(url_for("admin.index", tab="users"))
+
+
 @admin_bp.route("/users/<int:uid>/reset-password", methods=["POST"])
 @login_required(["admin"])
 def reset_password(uid: int):
@@ -119,6 +133,7 @@ def reset_password(uid: int):
         flash("Mật khẩu mới phải có ít nhất 6 ký tự.", "danger")
         return redirect(url_for("admin.index", tab="users"))
     u.password = hash_password(new_pw)
+    u.failed_logins, u.locked_until = 0, None   # đặt lại mật khẩu thì gỡ luôn khóa tạm
     db.session.commit()
     flash(f"Đã đặt lại mật khẩu cho tài khoản '{u.username}'.", "success")
     return redirect(url_for("admin.index", tab="users"))

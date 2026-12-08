@@ -42,7 +42,8 @@
         <td><span class="rbadge role-{{ u.role }}">{{ ROLE_NAME[u.role] }}</span></td>
         <td>{{ u.department }}</td>
         <td>
-          {% if u.is_active %}<span class="chip chip-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> Hoạt động</span>
+          {% if u.is_active and u.lock_minutes_left() %}<span class="chip chip-warn" title="Nhập sai mật khẩu nhiều lần"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Tạm khóa {{ u.lock_minutes_left() }} phút</span>
+          {% elif u.is_active %}<span class="chip chip-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> Hoạt động</span>
           {% else %}<span class="chip chip-muted"><i class="bi bi-lock" aria-hidden="true"></i> Đã khóa</span>{% endif %}
         </td>
         <td class="text-end text-nowrap">
@@ -52,6 +53,14 @@
           <button class="btn btn-sm btn-outline-primary"
                   onclick='openReset({{ u.id }}, {{ u.username|tojson }})'
                   title="Đặt lại mật khẩu" aria-label="Đặt lại mật khẩu cho {{ u.username }}"><i class="bi bi-key" aria-hidden="true"></i></button>
+          {% if u.lock_minutes_left() %}
+          <form method="post" action="{{ url_for('admin.unlock_user', uid=u.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-warning" title="Gỡ khóa tạm" aria-label="Gỡ khóa tạm cho {{ u.username }}">
+              <i class="bi bi-unlock" aria-hidden="true"></i>
+            </button>
+          </form>
+          {% endif %}
           {% if u.id != me.id %}
           <form method="post" action="{{ url_for('admin.toggle_user', uid=u.id) }}" class="d-inline"
                 data-confirm="{{ ('Khóa tài khoản ' ~ u.username ~ '? Người này sẽ không đăng nhập được nữa.') if u.is_active else ('Mở khóa tài khoản ' ~ u.username ~ '?') }}"

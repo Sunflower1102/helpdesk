@@ -49,6 +49,7 @@
 - Khi `.env` có `SHOW_DEMO_ACCOUNTS=true`, dưới khung có **4 nút điền nhanh tài khoản demo** theo 4 vai trò (đặt `false` khi triển khai thật).
 - Bấm **Đăng nhập**: một **tên lửa bay ngang mép trên màn hình** từ góc trái sang góc phải theo tiến độ đăng nhập, máy chủ trả lời càng nhanh tên lửa về đích càng nhanh. Sai mật khẩu thì tên lửa rơi, khung lắc nhẹ và báo lỗi ngay, không tải lại trang.
 - Bảo vệ bằng **CSRF token**, mật khẩu băm `pbkdf2:sha256`, cookie phiên `HttpOnly`, `SameSite=Lax`, tự hết hạn sau 8 giờ. Tài khoản bị khóa không đăng nhập được.
+- **Chống dò mật khẩu:** nhập sai 5 lần liên tiếp thì tài khoản bị tạm khóa 15 phút (kể cả khi sau đó nhập đúng); từ lần sai thứ 3, thông báo cho biết còn mấy lần thử. Đăng nhập đúng thì bộ đếm trở về 0.
 
 ---
 
@@ -94,6 +95,7 @@
 **Giải thích chức năng:**
 - Chỉ vai trò `admin` truy cập được (vai trò khác nhận lỗi `403`).
 - **Tạo tài khoản**, **sửa** họ tên, email, vai trò, phòng ban, **đặt lại mật khẩu** và **khóa / mở khóa** tài khoản; thao tác khóa có hỏi xác nhận.
+- Tài khoản đang bị **tạm khóa** do nhập sai mật khẩu nhiều lần hiện nhãn vàng *Tạm khóa N phút* kèm nút **gỡ khóa** (đặt lại mật khẩu cũng tự gỡ khóa).
 
 #### e) Quản trị – Phòng ban & Danh mục (`/admin/?tab=departments`)
 

@@ -99,6 +99,7 @@ def create_app(config_class=Config) -> Flask:
             # Tạo inspector MỚI: inspector cũ còn giữ kết quả "chưa có bảng" nên trước đây
             # lần chạy đầu bỏ qua bước nạp dữ liệu mẫu (CSDL trống, không đăng nhập được).
             if inspect(db.engine).has_table("users"):
+                _add_lockout_columns()
                 seed_if_empty()
                 # CSDL tạo từ phiên bản cũ chưa có bảng kb_articles: create_all() chỉ tạo bảng còn thiếu
                 if not inspect(db.engine).has_table("kb_articles"):
@@ -106,3 +107,13 @@ def create_app(config_class=Config) -> Flask:
                 seed_kb_if_empty()
 
     return app
+
+
+def _add_lockout_columns():
+    """CSDL tạo từ phiên bản cũ chưa có 2 cột chống dò mật khẩu: thêm vào, giữ nguyên dữ liệu."""
+    cols = {c["name"] for c in inspect(db.engine).get_columns("users")}
+    with db.engine.begin() as conn:
+        if "failed_logins" not in cols:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN failed_logins INTEGER NOT NULL DEFAULT 0")
+        if "locked_until" not in cols:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN locked_until TIMESTAMP")
